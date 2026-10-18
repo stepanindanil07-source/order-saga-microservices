@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import ru.app.spring.orderservice.api.dto.OrderRequestDto;
 import ru.app.spring.orderservice.api.dto.OrderResponseDto;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
+import ru.app.spring.orderservice.domain.db.entity.OrderItemEntity;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,37 +15,42 @@ import java.util.Map;
 public class OrderMapper {
 
     public OrderEntity toEntity(OrderRequestDto orderRequestDto){
-        List<Integer> quantityList = new ArrayList<>();
-        List<Long> productsIdList = new ArrayList<>();
-
-        for (var entry : orderRequestDto.orderItemsMap().entrySet()) {
-            productsIdList.add(entry.getKey());
-            quantityList.add(entry.getValue());
-        }
-
 
         var orderEntity = OrderEntity.builder()
                 .customerId(orderRequestDto.customerId())
-                .productList(productsIdList)
-                .quantityList(quantityList)
                 .build();
 
+        List<OrderItemEntity> orderItemEntities = new ArrayList<>();
+
+        for (var entry : orderRequestDto.orderItemsMap().entrySet()) {
+
+            Long productId = entry.getKey();
+            Integer quantity = entry.getValue();
+            var item = OrderItemEntity.builder()
+                    .productId(productId)
+                    .quantity(quantity)
+                    .build();
+            item.setOrderEntity(orderEntity);
+            orderItemEntities.add(item);
+        }
+
+        orderEntity.setItems(orderItemEntities);
         return orderEntity;
     }
 
     public OrderResponseDto toDto(OrderEntity orderEntity){
 
-        List<Integer> quantityList = orderEntity.getQuantityList();
-        List<Long> productsIdList = orderEntity.getProductList();
-        HashMap<Long,Integer> orderItemsMap = new HashMap<>();
+        Map<Long,Integer> orderItemsMap = new HashMap<>();
 
-        for (int i =0; i < quantityList.size(); i++){
-            orderItemsMap.put(productsIdList.get(i),quantityList.get(i));
+        for (var item : orderEntity.getItems()) {
+            orderItemsMap.put(
+                    item.getProductId(),
+                    item.getQuantity());
         }
 
         var orderDto = new OrderResponseDto(
                 orderEntity.getCustomerId(),
-                orderItemsMap,
+                new HashMap<>(orderItemsMap),
                 orderEntity.getTotalAmount(),
                 orderEntity.getStatus()
         );

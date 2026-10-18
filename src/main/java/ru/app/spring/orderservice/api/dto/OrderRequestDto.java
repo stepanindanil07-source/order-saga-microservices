@@ -7,9 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public record OrderRequestDto(
-        @NotNull
-        Long customerId,
-        @NotNull
-        HashMap<@NotNull @Positive Long, @NotNull @Positive Integer> orderItemsMap
+        @NotNull Long customerId,
+        @NotNull HashMap<@NotNull @Positive Long, @NotNull @Positive Integer> orderItemsMap
 ) {
 }

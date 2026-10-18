@@ -1,6 +1,7 @@
 package ru.app.spring.orderservice.api.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,9 +11,15 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import ru.app.spring.orderservice.api.dto.OrderRequestDto;
 import ru.app.spring.orderservice.api.dto.OrderResponseDto;
+import ru.app.spring.orderservice.api.dto.OrderSearchFilter;
+import ru.app.spring.orderservice.domain.enums.OrderStatus;
 import ru.app.spring.orderservice.domain.exception.customException.ToMuchProductQuantityException;
 import ru.app.spring.orderservice.domain.exception.customException.ToMuchProductsForOrderException;
 import ru.app.spring.orderservice.domain.service.OrderService;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/orders")
@@ -53,6 +60,29 @@ public class OrderController {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(orderService.cancelOrder(id));
 
+    }
+
+    @GetMapping("/get")
+    public ResponseEntity<List<OrderResponseDto>> getAllByFilter(
+            @RequestParam(name = "customerId",required = false) Long customerId,
+            @RequestParam(name = "productId",required = false) Long productId,
+            @RequestParam(name = "productQuantitie",required = false) Integer quantity,
+            @Positive @RequestParam(name = "PageSize",required = false) Integer pageSize,
+            @Positive @Max(25) @RequestParam(name = "PageNumber",required = false)  Integer pageNumber,
+            @RequestParam(name = "status",required = false) OrderStatus status
+    ){
+        log.info("Get method in controller avoid with all orders");
+        var filter = new OrderSearchFilter(
+                customerId,
+                productId,
+                quantity,
+                pageSize,
+                status,
+                pageNumber
+        );
+
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(orderService.getAllByFilter(filter));
     }
 
 
