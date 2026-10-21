@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -31,7 +32,7 @@ public class OrderController {
 
     @PostMapping()
     public ResponseEntity<OrderResponseDto> create(
-            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestHeader("Idempotency-Key") @Size(min = 1, max = 100) String idempotencyKey,
             @Valid @RequestBody OrderRequestDto orderRequestDto){
         log.info("Create method in controller avoid with request={}", orderRequestDto);
 

@@ -10,6 +10,7 @@ import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import ru.app.spring.orderservice.domain.exception.customException.CanNotCancelOrderException;
@@ -66,6 +67,7 @@ public class GlobalExceptionHandler {
             ConstraintViolationException.class,
             JsonParseException.class,
             TypeMismatchException.class,
+            MissingRequestHeaderException.class,
             ToManyProductQuantityException.class,
             ToManyProductsForOrderException.class,
     })

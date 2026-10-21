@@ -31,15 +31,21 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final WarehouseHttpClient warehouseHttpClient;
 
+    @Transactional
     public OrderResponseDto create(OrderRequestDto orderRequestDto, String idempotencyKey) {
         log.info("Create order with request: {}", orderRequestDto);
-        var entity = orderMapper.toEntity(orderRequestDto);
 
-        var existingEntity = orderRepository.findByCustomerIdAndIdempotencyKey(entity.getCustomerId(),entity.getIdempotencyKey());
-        if (existingEntity!=null) {
-            return orderMapper.toDto(existingEntity);
+        var existingEntity = orderRepository.findByCustomerIdAndIdempotencyKey(
+                orderRequestDto.customerId(),
+                idempotencyKey
+        );
+        if (existingEntity.isPresent()) {
+            log.info("Return existing order with id={} for idempotency key={}",
+                    existingEntity.get().getId(), idempotencyKey);
+            return orderMapper.toDto(existingEntity.get());
         }
 
+        var entity = orderMapper.toEntity(orderRequestDto);
         entity.setIdempotencyKey(idempotencyKey);
         entity.setStatus(OrderStatus.CREATED);
         entity.setCreatedAt(LocalDateTime.now());

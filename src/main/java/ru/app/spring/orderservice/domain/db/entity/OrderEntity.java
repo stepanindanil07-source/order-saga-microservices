@@ -33,7 +33,7 @@ public class OrderEntity {
     @Column(name = "order_status")
     private OrderStatus status;
 
-    @Column(name = "сreated_at")
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
 
     @Column(name = "idempotency_key", length = 100)
