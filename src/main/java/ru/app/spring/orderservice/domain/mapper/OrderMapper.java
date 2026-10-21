@@ -49,10 +49,12 @@ public class OrderMapper {
         }
 
         var orderDto = new OrderResponseDto(
+                orderEntity.getId(),
                 orderEntity.getCustomerId(),
                 new HashMap<>(orderItemsMap),
                 orderEntity.getTotalAmount(),
-                orderEntity.getStatus()
+                orderEntity.getStatus(),
+                orderEntity.getCreatedAt()
         );
 
         return orderDto;

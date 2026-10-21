@@ -10,6 +10,7 @@ import ru.app.spring.orderservice.domain.enums.OrderStatus;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
 
@@ -18,14 +19,16 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
        LEFT JOIN o.items i
        WHERE (:customerId IS NULL OR o.customerId = :customerId)
        AND (:status IS NULL OR o.status = :status)
-       AND (:productsIds IS NULL OR i.productId = :productsIds)
-       AND (:quantities IS NULL OR i.quantity = :quantity)
     """)
     Page<OrderEntity> searchAllByFilter(
             @Param("customerId") Long customerId,
-            @Param("productsIds") Long productsIds,
-            @Param("quantities") Integer quantity,
             @Param("status") OrderStatus status,
             Pageable pageable
     );
+
+    @Query("SELECT o FROM OrderEntity o LEFT JOIN FETCH o.items WHERE o.id = :id")
+    Optional<OrderEntity> findWithItems(@Param("id") Long id);
+
+    OrderEntity findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
+
 }

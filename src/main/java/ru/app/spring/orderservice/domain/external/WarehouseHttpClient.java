@@ -1,18 +1,18 @@
 package ru.app.spring.orderservice.domain.external;
 
-import jakarta.validation.Valid;
-import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.service.annotation.GetExchange;
 import org.springframework.web.service.annotation.HttpExchange;
-import org.springframework.web.service.annotation.PostExchange;
-import ru.app.spring.orderservice.api.dto.OrderResponseDto;
+import ru.app.spring.orderservice.api.dto.AvoidWarehouseResponseDto;
 
 @HttpExchange(
         accept = "application/json",
         contentType = "application/json",
-        url = "/api/warehouse"
+        url = "/warehouse/products"
 )
 public interface WarehouseHttpClient {
 
-    @PostExchange
-    OrderResponseDto addressingToWarehouse(@Valid @RequestBody OrderResponseDto request);
+    @GetExchange("/{productId}")
+    AvoidWarehouseResponseDto addressingToWarehouse(
+            @PathVariable("productId") Long productId);
 }

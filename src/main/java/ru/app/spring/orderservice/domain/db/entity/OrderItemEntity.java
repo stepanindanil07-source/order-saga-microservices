@@ -3,6 +3,8 @@ package ru.app.spring.orderservice.domain.db.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
+
 @Entity
 @Table(name = "order_item_entities")
 @Getter
@@ -23,7 +25,10 @@ public class OrderItemEntity {
     @Column(name = "quantity",nullable = false)
     private Integer quantity;
 
-    @ManyToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL, optional = false)
+    @Column(name = "unit_price",nullable = false)
+    private BigDecimal unitPrice;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "order_id",nullable = false)
     private OrderEntity orderEntity;
 

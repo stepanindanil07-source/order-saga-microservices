@@ -10,8 +10,6 @@ import java.util.List;
 
 public record OrderSearchFilter(
         @Positive Long customerId,
-        @Positive Long productsId,
-        @Positive Integer quantity,
         @Positive Integer pageSize,
         OrderStatus orderStatus,
         @Positive Integer pageNumber

@@ -5,6 +5,7 @@ import lombok.*;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,6 +32,12 @@ public class OrderEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "order_status")
     private OrderStatus status;
+
+    @Column(name = "сreated_at")
+    private LocalDateTime createdAt;
+
+    @Column(name = "idempotency_key", length = 100)
+    private String idempotencyKey;
 
     @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, mappedBy = "orderEntity", orphanRemoval = true)
     @Builder.Default

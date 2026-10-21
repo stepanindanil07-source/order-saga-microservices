@@ -3,6 +3,7 @@ package ru.app.spring.orderservice.api.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -13,13 +14,11 @@ import ru.app.spring.orderservice.api.dto.OrderRequestDto;
 import ru.app.spring.orderservice.api.dto.OrderResponseDto;
 import ru.app.spring.orderservice.api.dto.OrderSearchFilter;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
-import ru.app.spring.orderservice.domain.exception.customException.ToMuchProductQuantityException;
-import ru.app.spring.orderservice.domain.exception.customException.ToMuchProductsForOrderException;
+import ru.app.spring.orderservice.domain.exception.customException.ToManyProductQuantityException;
+import ru.app.spring.orderservice.domain.exception.customException.ToManyProductsForOrderException;
 import ru.app.spring.orderservice.domain.service.OrderService;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/orders")
@@ -30,18 +29,19 @@ public class OrderController {
 
     private final OrderService orderService;
 
-    @PostMapping("/create")
+    @PostMapping()
     public ResponseEntity<OrderResponseDto> create(
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody OrderRequestDto orderRequestDto){
         log.info("Create method in controller avoid with request={}", orderRequestDto);
 
         validCounts(orderRequestDto);
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(orderService.create(orderRequestDto));
+                .body(orderService.create(orderRequestDto, idempotencyKey));
     }
 
-    @GetMapping("get/{id}")
+    @GetMapping("{id}")
     public ResponseEntity<OrderResponseDto> get(
             @Positive @PathVariable("id") Long id
     ){
@@ -51,7 +51,7 @@ public class OrderController {
                 .body(orderService.getById(id));
     }
 
-    @PatchMapping("cancel/{id}")
+    @PatchMapping("{id}/cancel")
     public ResponseEntity<OrderResponseDto> cancel(
             @Positive @PathVariable("id") Long id
     ){
@@ -62,20 +62,16 @@ public class OrderController {
 
     }
 
-    @GetMapping("/get")
+    @GetMapping()
     public ResponseEntity<List<OrderResponseDto>> getAllByFilter(
             @RequestParam(name = "customerId",required = false) Long customerId,
-            @RequestParam(name = "productId",required = false) Long productId,
-            @RequestParam(name = "productQuantitie",required = false) Integer quantity,
-            @Positive @RequestParam(name = "PageSize",required = false) Integer pageSize,
-            @Positive @Max(25) @RequestParam(name = "PageNumber",required = false)  Integer pageNumber,
+            @Positive @Max(25) @RequestParam(name = "pageSize",required = false) Integer pageSize,
+            @PositiveOrZero @RequestParam(name = "pageNumber",required = false)  Integer pageNumber,
             @RequestParam(name = "status",required = false) OrderStatus status
     ){
         log.info("Get method in controller avoid with all orders");
         var filter = new OrderSearchFilter(
                 customerId,
-                productId,
-                quantity,
                 pageSize,
                 status,
                 pageNumber
@@ -90,12 +86,12 @@ public class OrderController {
         int countsOfProductsIds = orderRequestDto.orderItemsMap().keySet().size();
         orderRequestDto.orderItemsMap().forEach(( key, value) -> {
             if(orderRequestDto.orderItemsMap().get(key) > 1000){
-                throw new ToMuchProductQuantityException("Can`t ordered more than 1000 quantity of product");
+                throw new ToManyProductQuantityException("Can`t ordered more than 1000 quantity of product");
             }
         });
 
         if(countsOfProductsIds > 50){
-            throw new ToMuchProductsForOrderException("Can`t ordered more than 50 products");
+            throw new ToManyProductsForOrderException("Can`t ordered more than 50 products");
         }
 
         return true;
