@@ -47,6 +47,8 @@ public class ProductService {
         StockEntity stockEntity = new StockEntity();
         stockEntity.setProduct(savedEntity);
         stockEntity.setQuantity(0);
+        stockEntity.setReserved(0);
+        stockEntity.setAvailable(0);
 
         stockEntityRepository.save(stockEntity);
 

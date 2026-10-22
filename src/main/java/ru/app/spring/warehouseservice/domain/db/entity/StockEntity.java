@@ -23,6 +23,14 @@ public class StockEntity {
     @Column(name = "quantity")
     private Integer quantity;
 
+    @PositiveOrZero
+    @Column(name = "reserved_for_all_orders")
+    private Integer reserved;
+
+    @PositiveOrZero
+    @Column(name = "available")
+    private Integer available;
+
     @MapsId
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "product_id")

@@ -12,7 +12,8 @@ public interface StockEntityRepository extends JpaRepository<StockEntity, Long> 
     @Modifying()
     @Query("""
         UPDATE StockEntity s 
-        SET s.quantity = s.quantity + :quantity
+        SET s.quantity = s.quantity + :quantity,
+            s.available = s.available + :quantity
         WHERE s.id =:id 
     """)
     void addQuantity(
