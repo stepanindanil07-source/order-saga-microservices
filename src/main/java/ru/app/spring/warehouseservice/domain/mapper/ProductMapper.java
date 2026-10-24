@@ -1,14 +1,14 @@
 package ru.app.spring.warehouseservice.domain.mapper;
 
 import org.springframework.stereotype.Component;
-import ru.app.spring.warehouseservice.api.dto.productDto.RequestProductDto;
-import ru.app.spring.warehouseservice.api.dto.productDto.ResponseProductDto;
+import ru.app.spring.warehouseservice.api.dto.productDto.ProductRequestDto;
+import ru.app.spring.warehouseservice.api.dto.productDto.ProductResponseDto;
 import ru.app.spring.warehouseservice.domain.db.entity.ProductEntity;
 
 @Component
 public class ProductMapper {
 
-    public ProductEntity toEntity(RequestProductDto requestProductDto) {
+    public ProductEntity toEntity(ProductRequestDto requestProductDto) {
         var productEntity = ProductEntity.builder()
                 .name(requestProductDto.name())
                 .price(requestProductDto.price())
@@ -17,8 +17,8 @@ public class ProductMapper {
         return productEntity;
     }
 
-    public ResponseProductDto toDto(ProductEntity productEntity) {
-        var responseProductDto = new ResponseProductDto(
+    public ProductResponseDto toDto(ProductEntity productEntity) {
+        var responseProductDto = new ProductResponseDto(
                 productEntity.getId(),
                 productEntity.getName(),
                 productEntity.getSku(),

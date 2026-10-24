@@ -1,16 +1,15 @@
 package ru.app.spring.warehouseservice.domain.db.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+
 @Entity
 @Table(name = "reserved_items")
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
+@Builder
 public class ReservedItemEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

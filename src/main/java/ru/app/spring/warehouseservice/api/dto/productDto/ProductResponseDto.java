@@ -4,7 +4,7 @@ import ru.app.spring.warehouseservice.domain.enums.ProductStatus;
 
 import java.math.BigDecimal;
 
-public record ResponseProductDto(
+public record ProductResponseDto(
         Long id,
         String name,
         String  sku,

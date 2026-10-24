@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 import ru.app.spring.warehouseservice.domain.db.entity.ProductEntity;
 import ru.app.spring.warehouseservice.domain.enums.ProductStatus;
 
+import java.util.Optional;
+
 public interface ProductEntityRepository extends JpaRepository<ProductEntity, Long> {
     ProductEntity findBySku(String sku);
 
@@ -22,6 +24,12 @@ public interface ProductEntityRepository extends JpaRepository<ProductEntity, Lo
             Pageable pageable
     );
 
-
+    @Query("""
+       SELECT p FROM ProductEntity p
+       WHERE p.idempotencyKey = :idempotencyKey
+    """)
+    Optional<ProductEntity> findByIdempotencyKey(
+            @Param("idempotencyKey") String idempotencyKey
+    );
 }
 

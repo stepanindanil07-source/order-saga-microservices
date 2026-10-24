@@ -33,6 +33,9 @@ public class ProductEntity {
     @Enumerated(EnumType.STRING)
     private ProductStatus status;
 
+    @Column(name = "idempotency_key")
+    private String idempotencyKey;
+
     @OneToOne(mappedBy = "product", fetch = FetchType.LAZY)
     private StockEntity quantityStock;
 

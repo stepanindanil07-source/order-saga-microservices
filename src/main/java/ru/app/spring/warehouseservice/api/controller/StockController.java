@@ -1,6 +1,7 @@
 package ru.app.spring.warehouseservice.api.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -22,7 +23,7 @@ public class StockController {
 
     @PostMapping("/{id}")
     public ResponseEntity<StockResponse> addStock(
-            @PathVariable("id") Long id,
+            @Positive @PathVariable("id") Long id,
             @Valid @RequestBody StockRequest stockRequest)
     {
         log.info("called add stock endpoint with id={} and request={}", id, stockRequest );
@@ -32,7 +33,7 @@ public class StockController {
 
     @GetMapping("/{id}")
     public ResponseEntity<StockResponse> getStock(
-            @PathVariable("id") Long id
+            @Positive @PathVariable("id") Long id
     ){
         log.info("called get stock endpoint with id={}", id);
         return ResponseEntity.status(HttpStatus.OK)

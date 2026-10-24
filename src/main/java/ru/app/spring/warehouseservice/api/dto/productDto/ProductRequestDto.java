@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 
-public record RequestProductDto(
+public record ProductRequestDto(
         @NotBlank
         String  name,
 

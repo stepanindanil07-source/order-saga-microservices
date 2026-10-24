@@ -38,7 +38,11 @@ public class StockService {
                 () -> new EntityNotFoundException("Product not found with id: " + id)
         );
 
-        return new StockResponse(mapper.toDto(entity),stockEntity.getQuantity());
+        return new StockResponse(
+                mapper.toDto(entity),
+                stockEntity.getQuantity(),
+                stockEntity.getReserved(),
+                stockEntity.getAvailable());
 
     }
 
@@ -51,9 +55,17 @@ public class StockService {
         var stockEntity = stockEntityRepository.findById(id);
 
         if(stockEntity.isEmpty()){
-            return new StockResponse(mapper.toDto(entity),0);
+            return new StockResponse(
+                    mapper.toDto(entity),
+                    0,
+                    0,
+                    0);
         }
 
-        return new StockResponse(mapper.toDto(entity),stockEntity.get().getQuantity());
+        return new StockResponse(
+                mapper.toDto(entity),
+                stockEntity.get().getQuantity(),
+                stockEntity.get().getReserved(),
+                stockEntity.get().getAvailable());
     }
 }

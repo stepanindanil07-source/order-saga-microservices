@@ -7,8 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.app.spring.warehouseservice.api.dto.productDto.RequestProductDto;
-import ru.app.spring.warehouseservice.api.dto.productDto.ResponseProductDto;
+import ru.app.spring.warehouseservice.api.dto.productDto.ProductRequestDto;
+import ru.app.spring.warehouseservice.api.dto.productDto.ProductResponseDto;
 import ru.app.spring.warehouseservice.api.dto.productDto.ProductSearchFilter;
 import ru.app.spring.warehouseservice.domain.db.repository.ProductEntityRepository;
 import ru.app.spring.warehouseservice.domain.db.repository.StockEntityRepository;
@@ -16,6 +16,7 @@ import ru.app.spring.warehouseservice.domain.db.entity.StockEntity;
 import ru.app.spring.warehouseservice.domain.exceptionWork.customException.DuplicateSkuException;
 import ru.app.spring.warehouseservice.domain.db.entity.ProductEntity;
 import ru.app.spring.warehouseservice.domain.enums.ProductStatus;
+import ru.app.spring.warehouseservice.domain.exceptionWork.customException.ValueAlreadySetException;
 import ru.app.spring.warehouseservice.domain.mapper.ProductMapper;
 
 import java.math.BigDecimal;
@@ -31,8 +32,13 @@ public class ProductService {
     private final StockEntityRepository stockEntityRepository;
 
     @Transactional
-    public ResponseProductDto createProduct(RequestProductDto request) {
-        log.info("Creating product in processor, request: {}", request);
+    public ProductResponseDto createProduct(ProductRequestDto request, String idempotencyKey) {
+        log.info("Creating product in service, request: {}", request);
+
+        var existingEntity = productEntityRepository.findByIdempotencyKey(idempotencyKey);
+        if (existingEntity.isPresent()) {
+            return productMapper.toDto(existingEntity.get());
+        }
 
         var entity = productMapper.toEntity(request);
         entity.setSku(request.sku().toUpperCase());
@@ -42,6 +48,7 @@ public class ProductService {
             throw new DuplicateSkuException("Duplication of SKU with another product, SKU = " + entity.getSku());
         }
 
+        entity.setIdempotencyKey(idempotencyKey);
         var savedEntity = productEntityRepository.save(entity);
 
         StockEntity stockEntity = new StockEntity();
@@ -55,15 +62,15 @@ public class ProductService {
         return productMapper.toDto(savedEntity);
     }
 
-    public ResponseProductDto getProductById(Long id) {
-        log.info("Getting product in processor, id: {}", id);
+    public ProductResponseDto getProductById(Long id) {
+        log.info("Getting product in service, id: {}", id);
         var entity = getEntityFromDb(id);
 
         return productMapper.toDto(entity);
     }
 
-    public List<ResponseProductDto> getAllByFilter(ProductSearchFilter filter) {
-        log.info("Getting all products in processor");
+    public List<ProductResponseDto> getAllByFilter(ProductSearchFilter filter) {
+        log.info("Getting all products in service");
 
         int pageSize = filter.pageSize() != null
                 ? filter.pageSize()
@@ -88,53 +95,48 @@ public class ProductService {
     }
 
     @Transactional
-    public ResponseProductDto activateProduct(Long id) {
-        log.info("Activating product in processor, id: {}", id);
+    public ProductResponseDto activateProduct(Long id) {
+        log.info("Activating product in service, id: {}", id);
         var entity = getEntityFromDb(id);
         if (entity.getStatus().equals(ProductStatus.ACTIVE)) {
-            throw new IllegalStateException("Product is already active.");
+            throw new ValueAlreadySetException("Product is already active.");
         }
         entity.setStatus(ProductStatus.ACTIVE);
         return productMapper.toDto(productEntityRepository.save(entity));
     }
 
     @Transactional
-    public ResponseProductDto deactivateProduct(Long id) {
-        log.info("Deactivating product in processor, id: {}", id);
+    public ProductResponseDto deactivateProduct(Long id) {
+        log.info("Deactivating product in service, id: {}", id);
         var entity = getEntityFromDb(id);
         if (entity.getStatus().equals(ProductStatus.DEACTIVATED)) {
-            throw new IllegalStateException("Product is already deactivated.");
+            throw new ValueAlreadySetException("Product is already deactivated.");
         }
         entity.setStatus(ProductStatus.DEACTIVATED);
         return productMapper.toDto(productEntityRepository.save(entity));
     }
 
     @Transactional
-    public ResponseProductDto updateName(Long id, String name) {
-        log.info("Updating product`s name in processor, id: {}", id);
+    public ProductResponseDto updateName(Long id, String name) {
+        log.info("Updating product`s name in service, id: {}", id);
         var entity = getEntityFromDb(id);
         if(entity.getName().equals(name)){
-            throw new IllegalStateException("Product name is already in use.");
+            throw new ValueAlreadySetException("Product name is already in use.");
         }
         entity.setName(name);
         return productMapper.toDto(productEntityRepository.save(entity));
     }
 
     @Transactional
-    public ResponseProductDto updatePrice(Long id, BigDecimal price) {
-        log.info("Updating product`s price in processor, id: {}", id);
+    public ProductResponseDto updatePrice(Long id, BigDecimal price) {
+        log.info("Updating product`s price in service, id: {}", id);
         var entity = getEntityFromDb(id);
         if (entity.getPrice().compareTo(price)==0){
-            throw new IllegalStateException("Product price is already in use.");
+            throw new ValueAlreadySetException("Product price is already in use.");
         }
         entity.setPrice(price);
         return productMapper.toDto(productEntityRepository.save(entity));
     }
-
-
-
-
-
 
     private ProductEntity getEntityFromDb(Long id) {
         log.info("Getting product entity from db, id: {}", id);

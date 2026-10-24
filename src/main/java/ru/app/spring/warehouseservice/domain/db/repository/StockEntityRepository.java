@@ -21,4 +21,28 @@ public interface StockEntityRepository extends JpaRepository<StockEntity, Long> 
             @Param("quantity") Integer quantity
     );
 
+    @Modifying()
+    @Query("""
+        UPDATE StockEntity s 
+        SET s.reserved = s.reserved + :reserved,
+            s.available = s.available - :reserved
+        WHERE s.id =:id 
+    """)
+    void changeRemainsForReservation(
+            @Param("id") Long id,
+            @Param("reserved") Integer reserved
+    );
+
+    @Modifying()
+    @Query("""
+        UPDATE StockEntity s 
+        SET s.reserved = s.reserved - :reserved,
+            s.available = s.available + :reserved
+        WHERE s.id =:id 
+    """)
+    void changeRemainsForReleased(
+            @Param("id") Long id,
+            @Param("reserved") Integer reserved
+    );
+
 }
