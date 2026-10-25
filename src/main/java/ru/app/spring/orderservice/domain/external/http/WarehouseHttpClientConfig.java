@@ -1,4 +1,4 @@
-package ru.app.spring.orderservice.domain.external;
+package ru.app.spring.orderservice.domain.external.http;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
