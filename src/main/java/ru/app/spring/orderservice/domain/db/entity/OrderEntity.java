@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "Orders")
+@Table(name = "orders")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -38,6 +38,9 @@ public class OrderEntity {
 
     @Column(name = "idempotency_key", length = 100)
     private String idempotencyKey;
+
+    @Column(name = "reservation_release_pending", nullable = false)
+    private boolean reservationReleasePending = false;
 
     @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, mappedBy = "orderEntity", orphanRemoval = true)
     @Builder.Default

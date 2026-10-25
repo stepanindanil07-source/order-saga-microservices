@@ -36,8 +36,6 @@ public class OrderService {
     private final WarehouseHttpClient warehouseHttpClient;
     private final OrderTransactionalService orderTransactionalService;
 
-    private final OrderService orderService;
-
     public OrderResponseDto create(OrderRequestDto orderRequestDto, String idempotencyKey) {
         log.info("Create order with request: {}", orderRequestDto);
 
@@ -68,7 +66,7 @@ public class OrderService {
             throw e;
         }
 
-        return orderTransactionalService.markReserved(entity.getId());
+        return orderTransactionalService.markReserved(savedEntity.getId());
     }
 
 

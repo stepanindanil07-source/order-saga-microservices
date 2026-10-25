@@ -19,7 +19,6 @@ import java.time.LocalDateTime;
 public class OrderTransactionalService {
 
     private final OrderRepository orderRepository;
-    private final OrderService orderService;
     private final OrderMapper orderMapper;
 
     @Transactional
