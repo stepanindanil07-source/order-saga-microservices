@@ -42,6 +42,9 @@ public class OrderEntity {
     @Column(name = "reservation_release_pending", nullable = false)
     private boolean reservationReleasePending = false;
 
+    @Column(name = "reservation_started_at", nullable = false)
+    private LocalDateTime reservationStartedAt;
+
     @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, mappedBy = "orderEntity", orphanRemoval = true)
     @Builder.Default
     private List<OrderItemEntity> items = new ArrayList<>();

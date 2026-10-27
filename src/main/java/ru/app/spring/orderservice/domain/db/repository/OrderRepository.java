@@ -3,11 +3,13 @@ package ru.app.spring.orderservice.domain.db.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
@@ -40,4 +42,48 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
             @Param("idempotencyKey") String idempotencyKey
     );
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+    UPDATE OrderEntity o
+    SET o.status = :newStatus,
+        o.reservationReleasePending = :releasePending
+    WHERE o.id = :id
+      AND o.status = :currentStatus
+    """)
+    int changeStatusIfCurrent(
+            @Param("id") Long id,
+            @Param("currentStatus") OrderStatus currentStatus,
+            @Param("newStatus") OrderStatus newStatus,
+            @Param("releasePending") boolean releasePending
+    );
+
+    Page<OrderEntity> findByStatusAndReservationReleasePendingTrue(OrderStatus status, Pageable pageable);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+    UPDATE OrderEntity o
+    SET o.status = :newStatus,
+        o.reservationReleasePending = :releasePending,
+        o.reservationStartedAt = :reservationStartedAt
+    WHERE o.id = :id
+      AND o.status = :currentStatus
+    """)
+    int startReservationIfCreated(
+            @Param("id") Long id,
+            @Param("currentStatus") OrderStatus currentStatus,
+            @Param("newStatus") OrderStatus newStatus,
+            @Param("releasePending") boolean releasePending,
+            @Param("reservationStartedAt" )LocalDateTime reservationStartedAt
+    );
+
+    @Query("""
+    SELECT o FROM OrderEntity o
+    WHERE o.status = :status
+    AND o.reservationStartedAt <= :timeout
+    """)
+
+    Page<OrderEntity> findByStatusAndReservationStartedAtBefore(
+            @Param("status") OrderStatus status,
+            @Param("timeout") LocalDateTime timeout,
+            Pageable pageable);
 }

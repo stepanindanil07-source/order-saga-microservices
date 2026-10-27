@@ -3,12 +3,14 @@ package ru.app.spring.orderservice.domain.service;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.app.spring.orderservice.api.dto.OrderResponseDto;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
 import ru.app.spring.orderservice.domain.db.repository.OrderRepository;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
+import ru.app.spring.orderservice.domain.exception.customException.CanNotCancelOrderException;
 import ru.app.spring.orderservice.domain.mapper.OrderMapper;
 
 import java.time.LocalDateTime;
@@ -23,35 +25,77 @@ public class OrderTransactionalService {
 
     @Transactional
     public OrderEntity createAndSaveOrder(OrderEntity entity) {
-
         return orderRepository.save(entity);
     }
 
     @Transactional
-    public OrderResponseDto markRejected(Long id) {
-        var entity = orderRepository.findById(id).orElseThrow(
-                () -> new EntityNotFoundException("Order not found with id: " + id));
-
-        entity.setStatus(OrderStatus.REJECTED);
-        return orderMapper.toDto(orderRepository.save(entity));
-
+    public boolean startReservation(Long id) {
+        return orderRepository.startReservationIfCreated(
+                id,
+                OrderStatus.CREATED,
+                OrderStatus.RESERVING,
+                false,
+                LocalDateTime.now()
+        ) == 1;
     }
 
     @Transactional
-    public OrderResponseDto markReserved(Long id) {
-        var entity = orderRepository.findById(id).orElseThrow(
-                () -> new EntityNotFoundException("Order not found with id: " + id));
-
-        entity.setStatus(OrderStatus.RESERVED);
-        return orderMapper.toDto(orderRepository.save(entity));
-
+    public boolean markReserved(Long id) {
+        return orderRepository.changeStatusIfCurrent(
+                id,
+                OrderStatus.RESERVING,
+                OrderStatus.RESERVED,
+                false
+        ) == 1;
     }
 
     @Transactional
-    public OrderEntity cancelOrder(Long id) {
-        var entity = orderRepository.findById(id).orElseThrow(
-                () -> new EntityNotFoundException("Order not found with id: " + id));
-        entity.setStatus(OrderStatus.CANCELLED);
-        return orderRepository.save(entity);
+    public boolean markRejected(Long id) {
+        return orderRepository.changeStatusIfCurrent(
+                id,
+                OrderStatus.RESERVING,
+                OrderStatus.REJECTED,
+                false
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean cancelIfCreated(Long id) {
+        return orderRepository.changeStatusIfCurrent(
+                id,
+                OrderStatus.CREATED,
+                OrderStatus.CANCELLED,
+                false
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean cancelIfReserved(Long id) {
+        return orderRepository.changeStatusIfCurrent(
+                id,
+                OrderStatus.RESERVED,
+                OrderStatus.CANCELLED,
+                true
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean markReleased(Long id) {
+        return orderRepository.changeStatusIfCurrent(
+                id,
+                OrderStatus.CANCELLED,
+                OrderStatus.CANCELLED,
+                false
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean markCancelled(Long id) {
+        return orderRepository.changeStatusIfCurrent(
+                id,
+                OrderStatus.RESERVING,
+                OrderStatus.CANCELLED,
+                false
+        ) == 1;
     }
 }

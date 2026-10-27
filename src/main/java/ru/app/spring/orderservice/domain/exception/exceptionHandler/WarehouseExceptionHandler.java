@@ -1,5 +1,6 @@
 package ru.app.spring.orderservice.domain.exception.exceptionHandler;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,25 @@ import java.time.LocalDateTime;
 public class WarehouseExceptionHandler {
 
     private final HttpServletRequest request;
+
+    @ExceptionHandler(CallNotPermittedException.class)
+    public ResponseEntity<ExceptionDto> handleCircuitBreakerOpen(
+            CallNotPermittedException e,
+            HttpServletRequest request
+    ) {
+        log.warn("Warehouse circuit breaker is open, path={}", request.getRequestURI());
+
+        var exceptionDto = new ExceptionDto(
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                "WarehouseService is temporarily unavailable. Please retry later.",
+                request.getRequestURI(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(exceptionDto);
+    }
 
     @ExceptionHandler(WarehouseReservationConflictException.class)
     public ResponseEntity<ExceptionDto> handleWarehouseReservationConflict(

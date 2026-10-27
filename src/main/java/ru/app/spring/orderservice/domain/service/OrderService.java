@@ -1,23 +1,26 @@
 package ru.app.spring.orderservice.domain.service;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import ru.app.spring.orderservice.api.dto.OrderRequestDto;
 import ru.app.spring.orderservice.api.dto.OrderResponseDto;
 import ru.app.spring.orderservice.api.dto.OrderSearchFilter;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
 import ru.app.spring.orderservice.domain.db.repository.OrderRepository;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
-import ru.app.spring.orderservice.domain.exception.customException.WarehouseReservationConflictException;
-import ru.app.spring.orderservice.domain.external.enums.ProductStatus;
 import ru.app.spring.orderservice.domain.exception.customException.CanNotCancelOrderException;
+import ru.app.spring.orderservice.domain.exception.customException.WarehouseReservationConflictException;
+import ru.app.spring.orderservice.domain.external.dto.ProductResponseDto;
+import ru.app.spring.orderservice.domain.external.dto.ReservationResponseDto;
+import ru.app.spring.orderservice.domain.external.enums.ProductStatus;
 import ru.app.spring.orderservice.domain.exception.customException.OrderedProductDeactivatedOnWarehouse;
 import ru.app.spring.orderservice.domain.external.dto.ReservationRequestDto;
-import ru.app.spring.orderservice.domain.external.dto.СreateReservationForOrderItemsResponseDto;
-import ru.app.spring.orderservice.domain.external.http.WarehouseHttpClient;
 import ru.app.spring.orderservice.domain.mapper.OrderMapper;
 
 import java.math.BigDecimal;
@@ -33,8 +36,8 @@ public class OrderService {
 
     private final OrderMapper orderMapper;
     private final OrderRepository orderRepository;
-    private final WarehouseHttpClient warehouseHttpClient;
     private final OrderTransactionalService orderTransactionalService;
+    private final WarehouseGatewayService warehouseGatewayService;
 
     public OrderResponseDto create(OrderRequestDto orderRequestDto, String idempotencyKey) {
         log.info("Create order with request: {}", orderRequestDto);
@@ -59,14 +62,29 @@ public class OrderService {
 
         var savedEntity = orderTransactionalService.createAndSaveOrder(entity);
 
-        try{
+        if (!orderTransactionalService.startReservation(savedEntity.getId())) {
+            throw new CanNotCancelOrderException(
+                    "Order state changed before reservation could start, id="
+                            + savedEntity.getId()
+            );
+        }
+
+        try {
             sendRequestToWarehouseForCreateReservation(savedEntity);
-        } catch (WarehouseReservationConflictException e){
+
+            if (!orderTransactionalService.markReserved(savedEntity.getId())) {
+                throw new IllegalStateException(
+                        "Could not change order status to RESERVED, id="
+                                + savedEntity.getId()
+                );
+            }
+
+        } catch (WarehouseReservationConflictException e) {
             orderTransactionalService.markRejected(savedEntity.getId());
             throw e;
         }
 
-        return orderTransactionalService.markReserved(savedEntity.getId());
+        return orderMapper.toDto(getOrderEntityByIdOrThrowException(savedEntity.getId()));
     }
 
 
@@ -79,21 +97,38 @@ public class OrderService {
 
 
     public OrderResponseDto cancelOrder(Long id) {
-        log.info("Cancel order with id: {}", id);
-        var entity = getOrderEntityByIdOrThrowException(id);
+        log.info("Cancel order with id={}", id);
 
-        if(!entity.getStatus().equals(OrderStatus.CREATED)
-                && !entity.getStatus().equals(OrderStatus.RESERVED)){
-            throw new CanNotCancelOrderException("Can not cancel order with id= " + id +
-                    " and status= " + entity.getStatus());
+        if (orderTransactionalService.cancelIfCreated(id)) {
+            return orderMapper.toDto(getOrderEntityByIdOrThrowException(id));
         }
 
-        var canceledEntity = orderTransactionalService.cancelOrder(entity.getId());
+        if (orderTransactionalService.cancelIfReserved(id)) {
+                tryReleaseReservation(id);return getById(id);
+        }
 
-        warehouseHttpClient.releaseReservationForOrder(canceledEntity.getId());
+        var entity = getOrderEntityByIdOrThrowException(id);
 
-        return orderMapper.toDto(orderRepository.save(canceledEntity));
+        if (entity.getStatus() == OrderStatus.CANCELLED) {
+            if (entity.isReservationReleasePending()) {
+                tryReleaseReservation(id);
+            }
+
+            return getById(id);
+        }
+
+        if (entity.getStatus() == OrderStatus.RESERVING) {
+            throw new CanNotCancelOrderException(
+                    "Reservation is in progress for order id=" + id
+            );
+        }
+
+        throw new CanNotCancelOrderException(
+                "Cannot cancel order with id=" + id
+                        + " and status=" + entity.getStatus()
+        );
     }
+
 
     public List<OrderResponseDto> getAllByFilter(OrderSearchFilter filter) {
         log.info("Get all orders with search filter: {}", filter);
@@ -109,7 +144,6 @@ public class OrderService {
 
         var pageable = Pageable.ofSize(pageSize).withPage(pageNumber);
 
-
         var pageResult = orderRepository.searchAllByFilter(
                 customerId,
                 status,
@@ -121,41 +155,14 @@ public class OrderService {
         return allEntities.stream().map(orderMapper::toDto).toList();
     }
 
-
-
-    public void validateOrderItemsAndCalculateTotal(OrderEntity orderEntity) {
-        log.info("Validate order items and calculate total for order with id={}", orderEntity.getId());
-
-        BigDecimal totalPrice = BigDecimal.ZERO;
-
-        for (int i =0; i<orderEntity.getItems().size(); i++){
-            var item = orderEntity.getItems().get(i);
-            var response = warehouseHttpClient.getStatusOfProducts(item.getProductId());
-
-            if(!ProductStatus.ACTIVE.equals(response.productStatus())){
-                throw new OrderedProductDeactivatedOnWarehouse(
-                        "Product is not active on warehouse, id= " + response.productId() );
-            }
-
-            item.setUnitPrice(response.unitPrice());
-
-            totalPrice = totalPrice.add(
-                    response.unitPrice()
-                            .multiply(BigDecimal.valueOf(item.getQuantity())));
-
-        }
-        orderEntity.setTotalAmount(totalPrice);
-    }
-
     public OrderEntity getOrderEntityByIdOrThrowException(Long id) {
         return orderRepository.findWithItems(id).orElseThrow(
                 () -> new EntityNotFoundException("Order with id " + id + " not found")
         );
     }
 
-
-    private СreateReservationForOrderItemsResponseDto sendRequestToWarehouseForCreateReservation(OrderEntity entity) {
-        log.info("Create reservation for order with id={}", entity.getId());
+    public ReservationResponseDto sendRequestToWarehouseForCreateReservation(OrderEntity entity) {
+        log.info("Send request to warehouse for create reservation with order id={}", entity.getId());
 
         Map<Long, Integer> items = new HashMap<>();
 
@@ -168,8 +175,61 @@ public class OrderService {
                 items
         );
 
-        return warehouseHttpClient
+        return warehouseGatewayService
                 .createReservationForOrderItems(requestDto);
     }
+
+    public void validateOrderItemsAndCalculateTotal(OrderEntity orderEntity) {
+        log.info("Send request to warehouse for validate order items and calculate total for order with id={}", orderEntity.getId());
+
+        BigDecimal totalPrice = BigDecimal.ZERO;
+
+        for (int i =0; i<orderEntity.getItems().size(); i++){
+            var item = orderEntity.getItems().get(i);
+            ProductResponseDto response = warehouseGatewayService.getStatusOfProducts(item.getProductId());
+
+            if(!ProductStatus.ACTIVE.equals(response.status())){
+                throw new OrderedProductDeactivatedOnWarehouse(
+                        "Product is not active on warehouse, id= " + response.productId() );
+            }
+
+            //item.setUnitPrice(response.unitPrice());
+
+           // totalPrice = totalPrice.add(response.unitPrice()
+           //                 .multiply(BigDecimal.valueOf(item.getQuantity())));
+
+        }
+        orderEntity.setTotalAmount(totalPrice);
+    }
+
+    public void tryReleaseReservation(Long orderId) {
+        try {
+            warehouseGatewayService.releaseReservationForOrder(orderId);
+
+            boolean released =
+                    orderTransactionalService.markReleased(orderId);
+
+            if (!released) {
+                log.warn(
+                        "Warehouse reservation released, but pending flag "
+                                + "was not updated for orderId={}",
+                        orderId
+                );
+            }
+
+        } catch (ResourceAccessException
+                 | HttpServerErrorException
+                 | CallNotPermittedException e) {
+
+            log.warn(
+                    "Order {} is CANCELLED, but reservation release is pending",
+                    orderId,
+                    e
+            );
+        }
+    }
+
+
+
 
 }
