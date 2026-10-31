@@ -14,7 +14,12 @@ import ru.app.spring.paymentservice.api.dto.PaymentSearchFilter;
 import ru.app.spring.paymentservice.domain.db.entity.PaymentEntity;
 import ru.app.spring.paymentservice.domain.enums.CurrencyType;
 import ru.app.spring.paymentservice.domain.enums.PaymentStatus;
+import ru.app.spring.paymentservice.domain.enums.PaymentStatusChangeReason;
+import ru.app.spring.paymentservice.domain.exceptionWorking.customException.CannotCreatePaymentException;
+import ru.app.spring.paymentservice.domain.exceptionWorking.customException.CannotRefundPaymentException;
 import ru.app.spring.paymentservice.domain.exceptionWorking.customException.SameIdempotencyKeyButAnotherBodyException;
+import ru.app.spring.paymentservice.domain.external.payment.FakePaymentGateway;
+import ru.app.spring.paymentservice.domain.external.payment.PaymentGatewayTimeoutException;
 import ru.app.spring.paymentservice.domain.mapper.PaymentMapper;
 import ru.app.spring.paymentservice.domain.db.repository.PaymentRepository;
 
@@ -28,8 +33,10 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final PaymentMapper paymentMapper;
+    private final PaymentTransactionalService paymentTransactionalService;
+    private final FakePaymentGateway fakePaymentGateway;
 
-    @Transactional
+
     public PaymentResponseDto create(PaymentRequestDto request, String idempotencyKey) {
         log.info("Creating payment with request: {} ", request);
         var existingEntity = paymentRepository.findByIdempotencyKey(idempotencyKey);
@@ -38,11 +45,32 @@ public class PaymentService {
             return paymentMapper.toDto(existingEntity.get());
         }
 
+        var existingOrderInEntity = paymentRepository.findByOrderId(request.orderId());
+        if (existingOrderInEntity.isPresent() && (
+                PaymentStatus.PENDING.equals(existingOrderInEntity.get().getStatus()) ||
+                PaymentStatus.SUCCEEDED.equals(existingOrderInEntity.get().getStatus()))
+        ){
+            throw new CannotCreatePaymentException("Can not create payment for order with " +
+                    "existing payment in PENDING and SUCCEEDED status");
+        }
+
         var entity = paymentMapper.toEntity(request);
         entity.setIdempotencyKey(idempotencyKey);
         entity.setStatus(PaymentStatus.PENDING);
 
-        return paymentMapper.toDto(paymentRepository.save(entity));
+        var savedEntity = paymentTransactionalService.savePending(entity);
+
+        var newStatus = fakePaymentGateway.pay(savedEntity.getId(),savedEntity.getAmount());
+
+        if (PaymentStatus.SUCCEEDED.equals(newStatus)) {
+            paymentTransactionalService.changeStatusToSucceeded(
+                    savedEntity.getId(),
+                    PaymentStatusChangeReason.PAYMENT_SUCCEEDED_BY_GATEWAY);
+        } else if (PaymentStatus.FAILED.equals(newStatus)) {
+            paymentTransactionalService.changeStatusToFailed(savedEntity.getId(),PaymentStatusChangeReason.PAYMENT_FAILED_BY_GATEWAY);
+        }
+
+        return paymentMapper.toDto(paymentRepository.save(savedEntity));
     }
 
     public List<PaymentResponseDto> searchAllByFilter(PaymentSearchFilter filter) {
@@ -88,10 +116,59 @@ public class PaymentService {
         return paymentMapper.toDto(entity);
     }
 
-    @Transactional
-    public PaymentResponseDto refund(Long paymentId) {
-        log.info("Refunding payment by id {}", paymentId);
-        return null;
+    public PaymentResponseDto refund(Long id) {
+        log.info("Refunding payment by id {}", id);
+
+        var payment = findByIdOrThrowException(id);
+        PaymentStatus currentStatus = payment.getStatus();
+
+        if (currentStatus == PaymentStatus.REFUNDED) {
+            return paymentMapper.toDto(payment);
+        }
+        if (currentStatus == PaymentStatus.REFUNDING) {
+            return paymentMapper.toDto(payment);
+        }
+        if (currentStatus != PaymentStatus.SUCCEEDED) {
+            throw new CannotRefundPaymentException(
+                    "Cannot refund payment with status "
+                            + currentStatus + ", id=" + id
+            );
+        }
+
+        boolean started = paymentTransactionalService.beginRefund(id, PaymentStatusChangeReason.REFUND_REQUESTED);
+
+        if (!started) {
+            var actualPayment = findByIdOrThrowException(id);
+            PaymentStatus actualStatus = actualPayment.getStatus();
+
+            if (actualStatus == PaymentStatus.REFUNDING
+                    || actualStatus == PaymentStatus.REFUNDED) {
+                return paymentMapper.toDto(actualPayment);
+            }
+
+            throw new CannotRefundPaymentException("Cannot start refund for payment with status "
+                            + actualStatus + ", id=" + id
+            );
+        }
+
+        try {
+            PaymentStatus gatewayStatus = fakePaymentGateway.refund(id);
+
+            if (gatewayStatus == PaymentStatus.REFUNDED) {
+                boolean completed = paymentTransactionalService.completeRefund(id, PaymentStatusChangeReason.REFUND_CONFIRMED);
+                if (!completed) {
+                    log.warn("Gateway confirmed refund, but DB status was not updated: paymentId={}", id);
+                }
+            } else {
+                log.warn("Refund is not confirmed yet: paymentId={}, status={}", id, gatewayStatus);
+            }
+
+        } catch (PaymentGatewayTimeoutException e) {
+            log.warn("Refund timed out; reconciliation required: paymentId={}", id, e);
+        }
+
+        var savedEntity = findByIdOrThrowException(id);
+        return paymentMapper.toDto(savedEntity);
     }
 
     public void checkIsExistingEntityEqualsRequest(PaymentRequestDto request, PaymentEntity entity) {

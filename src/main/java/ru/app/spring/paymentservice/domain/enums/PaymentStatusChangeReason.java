@@ -1,0 +1,12 @@
+package ru.app.spring.paymentservice.domain.enums;
+
+public enum PaymentStatusChangeReason {
+    PAYMENT_CREATED,
+    REFUND_REQUESTED,
+    REFUND_CONFIRMED,
+    PAYMENT_SUCCEEDED_RECOVERED,
+    PAYMENT_FAILED_BY_GATEWAY,
+    PAYMENT_FAILED_RECOVERED,
+    REFUND_CONFIRMED_RECOVERED,
+    PAYMENT_SUCCEEDED_BY_GATEWAY
+}
