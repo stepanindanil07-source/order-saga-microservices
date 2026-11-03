@@ -1,10 +1,7 @@
 package ru.app.spring.orderservice.api.controller;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -80,6 +77,17 @@ public class OrderController {
 
         return ResponseEntity.status(HttpStatus.OK)
                 .body(orderService.getAllByFilter(filter));
+    }
+
+    @PostMapping("/{id}/pay")
+    public  ResponseEntity<OrderResponseDto> pay(
+            @Positive @PathVariable("id") Long id,
+            @RequestHeader("IdempotencyKey") String idempotencyKey
+    ){
+        log.info("Pay method in controller avoid with id={}", id);
+
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(orderService.pay(id, idempotencyKey));
     }
 
 

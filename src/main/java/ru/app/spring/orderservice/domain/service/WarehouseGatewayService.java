@@ -5,10 +5,10 @@ import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import ru.app.spring.orderservice.domain.external.dto.ProductResponseDto;
-import ru.app.spring.orderservice.domain.external.dto.ReservationRequestDto;
-import ru.app.spring.orderservice.domain.external.dto.ReservationResponseDto;
-import ru.app.spring.orderservice.domain.external.http.WarehouseHttpClient;
+import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ProductResponseDto;
+import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ReservationRequestDto;
+import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ReservationResponseDto;
+import ru.app.spring.orderservice.domain.external.http.WarehouseService.WarehouseHttpClient;
 
 @Service
 @Slf4j

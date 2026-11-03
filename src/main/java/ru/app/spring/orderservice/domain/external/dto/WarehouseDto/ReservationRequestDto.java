@@ -1,4 +1,4 @@
-package ru.app.spring.orderservice.domain.external.dto;
+package ru.app.spring.orderservice.domain.external.dto.WarehouseDto;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;

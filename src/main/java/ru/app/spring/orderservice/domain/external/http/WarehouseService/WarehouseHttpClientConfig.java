@@ -1,5 +1,6 @@
-package ru.app.spring.orderservice.domain.external.http;
+package ru.app.spring.orderservice.domain.external.http.WarehouseService;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,7 +31,8 @@ public class WarehouseHttpClientConfig {
     }
 
     @Bean
-    WarehouseHttpClient warehouseHttpClient(RestClient restClient) {
+    WarehouseHttpClient warehouseHttpClient(
+            @Qualifier("warehouseRestClient") RestClient restClient) {
         HttpServiceProxyFactory factory = HttpServiceProxyFactory.builder()
                 .exchangeAdapter(RestClientAdapter.create(restClient))
                 .build();

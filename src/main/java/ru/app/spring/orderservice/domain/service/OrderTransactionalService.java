@@ -1,17 +1,12 @@
 package ru.app.spring.orderservice.domain.service;
 
-import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.app.spring.orderservice.api.dto.OrderResponseDto;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
 import ru.app.spring.orderservice.domain.db.repository.OrderRepository;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
-import ru.app.spring.orderservice.domain.exception.customException.CanNotCancelOrderException;
-import ru.app.spring.orderservice.domain.mapper.OrderMapper;
 
 import java.time.LocalDateTime;
 
@@ -21,7 +16,6 @@ import java.time.LocalDateTime;
 public class OrderTransactionalService {
 
     private final OrderRepository orderRepository;
-    private final OrderMapper orderMapper;
 
     @Transactional
     public OrderEntity createAndSaveOrder(OrderEntity entity) {
@@ -95,6 +89,37 @@ public class OrderTransactionalService {
                 id,
                 OrderStatus.RESERVING,
                 OrderStatus.CANCELLED,
+                false
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean markPaid(Long id) {
+        return orderRepository.changeStatusAndClearPaymentPendingAt(
+                id,
+                OrderStatus.PAYMENT_PENDING,
+                OrderStatus.PAID,
+                false
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean markPaymentPending(Long id) {
+        return orderRepository.markPaymentPending(
+                id,
+                OrderStatus.RESERVED,
+                OrderStatus.PAYMENT_PENDING,
+                false,
+                LocalDateTime.now()
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean returnToReservedAfterPaymentFailure(Long id) {
+        return orderRepository.changeStatusAndClearPaymentPendingAt(
+                id,
+                OrderStatus.PAYMENT_PENDING,
+                OrderStatus.RESERVED,
                 false
         ) == 1;
     }

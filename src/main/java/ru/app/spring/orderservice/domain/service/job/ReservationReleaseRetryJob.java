@@ -1,10 +1,9 @@
-package ru.app.spring.orderservice.domain.service;
+package ru.app.spring.orderservice.domain.service.job;
 
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -12,6 +11,7 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import ru.app.spring.orderservice.domain.db.repository.OrderRepository;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
+import ru.app.spring.orderservice.domain.service.OrderTransactionalService;
 import ru.app.spring.orderservice.domain.service.WarehouseGatewayService;
 
 @Component

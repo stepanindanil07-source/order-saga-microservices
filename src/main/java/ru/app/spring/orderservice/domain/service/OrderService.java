@@ -14,13 +14,14 @@ import ru.app.spring.orderservice.api.dto.OrderSearchFilter;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
 import ru.app.spring.orderservice.domain.db.repository.OrderRepository;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
-import ru.app.spring.orderservice.domain.exception.customException.CanNotCancelOrderException;
-import ru.app.spring.orderservice.domain.exception.customException.WarehouseReservationConflictException;
-import ru.app.spring.orderservice.domain.external.dto.ProductResponseDto;
-import ru.app.spring.orderservice.domain.external.dto.ReservationResponseDto;
+import ru.app.spring.orderservice.domain.exception.customException.*;
+import ru.app.spring.orderservice.domain.external.dto.PaymentServiceDro.CurrencyType;
+import ru.app.spring.orderservice.domain.external.dto.PaymentServiceDro.PaymentRequestDto;
+import ru.app.spring.orderservice.domain.external.dto.PaymentServiceDro.PaymentStatus;
+import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ProductResponseDto;
+import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ReservationResponseDto;
 import ru.app.spring.orderservice.domain.external.enums.ProductStatus;
-import ru.app.spring.orderservice.domain.exception.customException.OrderedProductDeactivatedOnWarehouse;
-import ru.app.spring.orderservice.domain.external.dto.ReservationRequestDto;
+import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ReservationRequestDto;
 import ru.app.spring.orderservice.domain.mapper.OrderMapper;
 
 import java.math.BigDecimal;
@@ -38,6 +39,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final OrderTransactionalService orderTransactionalService;
     private final WarehouseGatewayService warehouseGatewayService;
+    private final PaymentGatewayService paymentGatewayService;
 
     public OrderResponseDto create(OrderRequestDto orderRequestDto, String idempotencyKey) {
         log.info("Create order with request: {}", orderRequestDto);
@@ -58,7 +60,6 @@ public class OrderService {
         entity.setStatus(OrderStatus.CREATED);
         entity.setIdempotencyKey(idempotencyKey);
         entity.setCreatedAt(LocalDateTime.now());
-
 
         var savedEntity = orderTransactionalService.createAndSaveOrder(entity);
 
@@ -104,7 +105,8 @@ public class OrderService {
         }
 
         if (orderTransactionalService.cancelIfReserved(id)) {
-                tryReleaseReservation(id);return getById(id);
+                tryReleaseReservation(id);
+                return getById(id);
         }
 
         var entity = getOrderEntityByIdOrThrowException(id);
@@ -118,13 +120,10 @@ public class OrderService {
         }
 
         if (entity.getStatus() == OrderStatus.RESERVING) {
-            throw new CanNotCancelOrderException(
-                    "Reservation is in progress for order id=" + id
-            );
+            throw new CanNotCancelOrderException("Reservation is in progress for order id=" + id);
         }
 
-        throw new CanNotCancelOrderException(
-                "Cannot cancel order with id=" + id
+        throw new CanNotCancelOrderException("Cannot cancel order with id=" + id
                         + " and status=" + entity.getStatus()
         );
     }
@@ -154,6 +153,74 @@ public class OrderService {
 
         return allEntities.stream().map(orderMapper::toDto).toList();
     }
+
+    public OrderResponseDto pay(Long id, String idempotencyKey) {
+        log.info("Pay order with id={}", id);
+
+        var entity = getOrderEntityByIdOrThrowException(id);
+
+        boolean markedPending = orderTransactionalService.markPaymentPending(id);
+
+        if (!markedPending) {
+
+            entity = getOrderEntityByIdOrThrowException(id);
+
+            if (entity.getStatus() == OrderStatus.PAID) {
+                return orderMapper.toDto(entity);
+            }
+
+            if (entity.getStatus() != OrderStatus.PAYMENT_PENDING) {
+                throw new CanNotPayOrderException("Can not pay order with this status,id=" + id
+                        + " status=" + entity.getStatus());
+            }
+
+        }
+
+        var requestForPayDto = new PaymentRequestDto(
+                id,
+                BigDecimal.TEN, /// ПЕРЕДЕЛАТЬ
+                CurrencyType.RUB /// ПЕРЕДЕЛАТЬ
+        );
+
+        var response = paymentGatewayService.payOrder(idempotencyKey,requestForPayDto);
+
+        if (response.status() == PaymentStatus.SUCCEEDED){
+            boolean markedPaid = orderTransactionalService.markPaid(id);
+
+            if (!markedPaid) {
+                entity = getOrderEntityByIdOrThrowException(id);
+
+                if (entity.getStatus() != OrderStatus.PAID) {
+                    throw new CanNotPayOrderException("Could not mark order as PAID, id=" + id);
+                }
+            }
+
+        } else if (response.status() == PaymentStatus.FAILED){
+            boolean restored = orderTransactionalService.returnToReservedAfterPaymentFailure(id);
+
+            if (!restored) {
+                entity = getOrderEntityByIdOrThrowException(id);
+
+                if (entity.getStatus() != OrderStatus.RESERVED) {
+                    throw new CanNotPayOrderException("Could not restore order after failed payment, id=" + id);
+                }
+            }
+
+            throw new PaymentWasFailedException("Payment failed for order with id=" + id);
+
+        } else if (response.status() == PaymentStatus.PENDING) {
+
+            log.info("Payment is still pending for order id={}", id);
+
+        } else {
+            throw new IllegalStateException("Unexpected payment status: " + response.status());
+        }
+
+        var actualEntity = getOrderEntityByIdOrThrowException(id);
+
+        return orderMapper.toDto(actualEntity);
+    }
+
 
     public OrderEntity getOrderEntityByIdOrThrowException(Long id) {
         return orderRepository.findWithItems(id).orElseThrow(
@@ -210,25 +277,16 @@ public class OrderService {
                     orderTransactionalService.markReleased(orderId);
 
             if (!released) {
-                log.warn(
-                        "Warehouse reservation released, but pending flag "
-                                + "was not updated for orderId={}",
-                        orderId
-                );
+                log.warn("Warehouse reservation released, but pending flag was not updated for orderId={}", orderId);
             }
 
         } catch (ResourceAccessException
                  | HttpServerErrorException
                  | CallNotPermittedException e) {
 
-            log.warn(
-                    "Order {} is CANCELLED, but reservation release is pending",
-                    orderId,
-                    e
-            );
+            log.warn("Order {} is CANCELLED, but reservation release is pending", orderId, e);
         }
     }
-
 
 
 

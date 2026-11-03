@@ -13,9 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import ru.app.spring.orderservice.domain.exception.customException.CanNotCancelOrderException;
-import ru.app.spring.orderservice.domain.exception.customException.ToManyProductQuantityException;
-import ru.app.spring.orderservice.domain.exception.customException.ToManyProductsForOrderException;
+import ru.app.spring.orderservice.domain.exception.customException.*;
 import ru.app.spring.orderservice.domain.exception.dto.ExceptionDto;
 
 import java.time.LocalDateTime;
@@ -28,12 +26,31 @@ public class GlobalExceptionHandler {
     private final HttpServletRequest request;
 
     @ExceptionHandler(exception = {
-            CanNotCancelOrderException.class
+            PaymentWasFailedException.class,
+    })
+    public ResponseEntity<ExceptionDto> handlePaymentException(Exception e){
+        log.error("Handle Payment Exception", e.getMessage());
+
+        var exceptionDto = new ExceptionDto(
+                HttpStatus.PAYMENT_REQUIRED.value(),
+                "Payment Exception",
+                request.getRequestURI(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED)
+                .body(exceptionDto);
+    }
+
+    @ExceptionHandler(exception = {
+            CanNotCancelOrderException.class,
+            CanNotPayOrderException.class,
     })
     public ResponseEntity<ExceptionDto> handleConflictException(
             Exception e
     ){
-        log.error("Handle Conflict", e.getMessage());
+        log.error("Handle Conflict Exception", e.getMessage());
+
         var exceptionDto = new ExceptionDto(
                 HttpStatus.CONFLICT.value(),
                 "Conflict Exception",
@@ -51,7 +68,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionDto> handleNotFoundException(
             Exception e
     ){
-        log.error("Handle NotFoundException", e.getMessage());
+        log.error("Handle Not Found Exception", e.getMessage());
+
         var exceptionDto = new ExceptionDto(
                 HttpStatus.NOT_FOUND.value(),
                 "Not Found Exception",
@@ -74,7 +92,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionDto> handleValidationException(
             Exception e
     ){
-        log.error("Handle ValidationException", e.getMessage());
+        log.error("Handle Validation Exception", e.getMessage());
+
         var exceptionDto = new ExceptionDto(
                 HttpStatus.BAD_REQUEST.value(),
                 "Validation Exception",
@@ -89,7 +108,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionDto> handleInternalServerException(
             Exception e
     ){
-        log.error("Handle Internal Server", e.getMessage());
+        log.error("Handle Internal Server Exception", e.getMessage());
+
         var exceptionDto = new ExceptionDto(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 "Inner Server Exception",

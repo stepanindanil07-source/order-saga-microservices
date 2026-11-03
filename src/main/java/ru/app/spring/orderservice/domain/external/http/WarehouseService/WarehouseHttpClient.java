@@ -1,13 +1,13 @@
-package ru.app.spring.orderservice.domain.external.http;
+package ru.app.spring.orderservice.domain.external.http.WarehouseService;
 
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.GetExchange;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
-import ru.app.spring.orderservice.domain.external.dto.ProductResponseDto;
-import ru.app.spring.orderservice.domain.external.dto.ReservationRequestDto;
-import ru.app.spring.orderservice.domain.external.dto.ReservationResponseDto;
+import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ProductResponseDto;
+import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ReservationRequestDto;
+import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ReservationResponseDto;
 
 @HttpExchange(
         accept = "application/json",
