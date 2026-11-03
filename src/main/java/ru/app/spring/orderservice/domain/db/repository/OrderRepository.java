@@ -93,9 +93,9 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
     @Query("""
         SELECT o FROM OrderEntity o
         WHERE o.status = :status
-        AND o.paymentPendingAt <= timeout
+        AND o.paymentPendingAt <= :timeout
     """)
-    Page<OrderEntity>findAllWithPaymentPendingStatusTimeout(
+    Page<OrderEntity> findAllWithPaymentPendingStatusTimeout(
             @Param("status")  OrderStatus status,
             @Param("timeout") LocalDateTime timeout,
             Pageable pageable
