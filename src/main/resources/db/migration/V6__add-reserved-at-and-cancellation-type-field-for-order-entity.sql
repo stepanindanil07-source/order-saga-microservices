@@ -4,7 +4,7 @@ ALTER TABLE orders
 
 UPDATE orders
 SET reserved_at = CURRENT_TIMESTAMP
-WHERE status = 'RESERVED'
+WHERE order_status = 'RESERVED'
   AND reserved_at IS NULL;
 
 

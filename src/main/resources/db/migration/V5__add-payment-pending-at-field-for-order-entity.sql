@@ -3,5 +3,5 @@ ALTER TABLE orders
 
 UPDATE orders
 SET payment_pending_at = CURRENT_TIMESTAMP
-WHERE status = 'PAYMENT_PENDING'
+WHERE order_status = 'PAYMENT_PENDING'
   AND payment_pending_at IS NULL;
