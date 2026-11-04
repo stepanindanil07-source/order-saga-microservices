@@ -90,6 +90,16 @@ public class OrderController {
                 .body(orderService.pay(id, idempotencyKey));
     }
 
+    @PostMapping("/{id}/refund")
+    public  ResponseEntity<OrderResponseDto> refund(
+            @Positive @PathVariable("id") Long id
+    ){
+        log.info("Refund method in controller avoid with id={}", id);
+
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(orderService.refundPay(id));
+    }
+
 
     public boolean validCounts(OrderRequestDto orderRequestDto){
         int countsOfProductsIds = orderRequestDto.orderItemsMap().keySet().size();

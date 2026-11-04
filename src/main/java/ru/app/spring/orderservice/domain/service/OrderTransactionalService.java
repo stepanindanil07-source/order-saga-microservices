@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
 import ru.app.spring.orderservice.domain.db.repository.OrderRepository;
+import ru.app.spring.orderservice.domain.enums.CancellationType;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
 
 import java.time.LocalDateTime;
@@ -35,11 +36,12 @@ public class OrderTransactionalService {
 
     @Transactional
     public boolean markReserved(Long id) {
-        return orderRepository.changeStatusIfCurrent(
+        return orderRepository.markReserved(
                 id,
                 OrderStatus.RESERVING,
                 OrderStatus.RESERVED,
-                false
+                false,
+                LocalDateTime.now()
         ) == 1;
     }
 
@@ -68,7 +70,7 @@ public class OrderTransactionalService {
         return orderRepository.changeStatusIfCurrent(
                 id,
                 OrderStatus.RESERVED,
-                OrderStatus.CANCELLED,
+                OrderStatus.CANCELLING,
                 true
         ) == 1;
     }
@@ -95,7 +97,7 @@ public class OrderTransactionalService {
 
     @Transactional
     public boolean markPaid(Long id) {
-        return orderRepository.changeStatusAndClearPaymentPendingAt(
+        return orderRepository.changeStatusToPaidAndClearPaymentPendingAt(
                 id,
                 OrderStatus.PAYMENT_PENDING,
                 OrderStatus.PAID,
@@ -116,11 +118,62 @@ public class OrderTransactionalService {
 
     @Transactional
     public boolean returnToReservedAfterPaymentFailure(Long id) {
-        return orderRepository.changeStatusAndClearPaymentPendingAt(
+        return orderRepository.changeStatusToReservedAndClearPaymentPendingAt(
                 id,
                 OrderStatus.PAYMENT_PENDING,
                 OrderStatus.RESERVED,
+                false,
+                LocalDateTime.now()
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean beginCancellation(Long id) {
+        return orderRepository.changeStatusToCancelling(
+                id,
+                OrderStatus.RESERVED,
+                OrderStatus.CANCELLING,
+                false,
+                CancellationType.RESERVED_TIMEOUT
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean beginPaidOrderCancellation(Long id) {
+        return orderRepository.changeStatusToCancelling(
+                id,
+                OrderStatus.PAID,
+                OrderStatus.CANCELLING,
+                false,
+                CancellationType.PAID_ORDER_CANCELLATION
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean completeCancellation(Long id) {
+        return orderRepository.changeStatusIfCurrent(
+                id,
+                OrderStatus.CANCELLING,
+                OrderStatus.CANCELLED,
                 false
         ) == 1;
     }
+
+    @Transactional
+    public boolean setPaymentId(Long id, Long paymentId) {
+        return orderRepository.setPaymentId(
+                id,
+                paymentId
+        ) == 1;
+    }
+
+    @Transactional
+    public boolean markReleasePendingFalse(Long id) {
+        return orderRepository.markReleasePendingFalse(
+                id,
+                false
+        ) == 1;
+    }
+
+
 }

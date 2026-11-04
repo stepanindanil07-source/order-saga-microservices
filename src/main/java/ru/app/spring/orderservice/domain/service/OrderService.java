@@ -2,8 +2,10 @@ package ru.app.spring.orderservice.domain.service;
 
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpServerErrorException;
@@ -22,6 +24,7 @@ import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ProductRespon
 import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ReservationResponseDto;
 import ru.app.spring.orderservice.domain.external.enums.ProductStatus;
 import ru.app.spring.orderservice.domain.external.dto.WarehouseDto.ReservationRequestDto;
+import ru.app.spring.orderservice.domain.external.enums.ReservationStatus;
 import ru.app.spring.orderservice.domain.mapper.OrderMapper;
 
 import java.math.BigDecimal;
@@ -106,17 +109,24 @@ public class OrderService {
 
         if (orderTransactionalService.cancelIfReserved(id)) {
                 tryReleaseReservation(id);
-                return getById(id);
+
+                return orderMapper.toDto(getOrderEntityByIdOrThrowException(id));
         }
 
         var entity = getOrderEntityByIdOrThrowException(id);
+
+        if (entity.getStatus().equals(OrderStatus.CANCELLING)) {
+            log.warn("Order with id already cancelling");
+
+            return orderMapper.toDto(getOrderEntityByIdOrThrowException(id));
+        }
 
         if (entity.getStatus() == OrderStatus.CANCELLED) {
             if (entity.isReservationReleasePending()) {
                 tryReleaseReservation(id);
             }
 
-            return getById(id);
+            return orderMapper.toDto(getOrderEntityByIdOrThrowException(id));
         }
 
         if (entity.getStatus() == OrderStatus.RESERVING) {
@@ -183,6 +193,14 @@ public class OrderService {
         );
 
         var response = paymentGatewayService.payOrder(idempotencyKey,requestForPayDto);
+
+        var paymentIdIsSet = orderTransactionalService
+                .setPaymentId(entity.getId(), response.orderId());
+
+        if (!paymentIdIsSet) {
+            throw new SettingPaymentIdForOrderException("Payment id not set for order id=" + id);
+        }
+
 
         if (response.status() == PaymentStatus.SUCCEEDED){
             boolean markedPaid = orderTransactionalService.markPaid(id);
@@ -289,5 +307,118 @@ public class OrderService {
     }
 
 
+    public OrderResponseDto refundPay(Long id) {
+        log.info("Refund pay for order with id={}", id);
 
+        var entity = getOrderEntityByIdOrThrowException(id);
+
+        Long paymentId = entity.getPaymentId();
+
+        if (paymentId == null) {
+            throw new CanNotRefundOrderWithoutPaymentIdException("Payment id not set for order with id=" + id);
+        }
+
+        if (entity.getStatus() == OrderStatus.CANCELLED) {
+            return orderMapper.toDto(entity);
+        }
+
+        if (entity.getStatus() == OrderStatus.PAID) {
+
+            boolean started =
+                    orderTransactionalService.beginPaidOrderCancellation(id);
+
+            if (!started) {
+                entity = getOrderEntityByIdOrThrowException(id);
+
+                if (entity.getStatus() != OrderStatus.CANCELLING) {
+                    throw new CanNotRefundOrderException(
+                            "Can not refund order with id=" + id
+                    );
+                }
+            } else if (entity.getStatus() != OrderStatus.CANCELLING) {
+
+                throw new CanNotRefundOrderException("Can not refund order with status="
+                                + entity.getStatus() + ", id=" + id
+                );
+            }
+        }
+
+        try {
+            var response = paymentGatewayService.refund(paymentId);
+
+            if (response == null || response.status() == null) {
+                log.warn("PaymentService returned empty response: orderId={}", id);
+
+                return orderMapper.toDto(
+                        getOrderEntityByIdOrThrowException(id)
+                );
+            }
+
+            if (response.status() == PaymentStatus.REFUNDING) {
+                log.info("Refund is still processing: orderId={}, paymentId={}", id, paymentId);
+
+                return orderMapper.toDto(getOrderEntityByIdOrThrowException(id));
+
+            }
+
+            if (response.status() == PaymentStatus.FAILED) {
+                throw new CanNotRefundOrderException("Payment has FAILED status, paymentId=" + paymentId);
+            }
+
+            if (response.status() != PaymentStatus.REFUNDED) {
+                log.warn("Refund is not confirmed: orderId={}, paymentStatus={}", id, response.status());
+
+                return orderMapper.toDto(getOrderEntityByIdOrThrowException(id));
+            }
+
+        } catch (ResourceAccessException
+                | HttpServerErrorException
+                | CallNotPermittedException e) {
+
+            log.warn("Could not refund payment for orderId={}." +
+                    "Cancellation will be continued later", id, e);
+
+            return orderMapper.toDto(getOrderEntityByIdOrThrowException(id));
+        }
+
+        try {
+
+            var releaseResponse = warehouseGatewayService.releaseReservationForOrder(id);
+
+            if (releaseResponse == null || releaseResponse.reservationStatus() == null) {
+
+                log.warn("WarehouseService returned empty release response: orderId={}", id);
+
+                return orderMapper.toDto(getOrderEntityByIdOrThrowException(id));
+            }
+
+            if (releaseResponse.reservationStatus() != ReservationStatus.RELEASED){
+                log.warn("Reservation is not released yet: orderId={}, status={}", id,
+                        releaseResponse.reservationStatus());
+
+                return orderMapper.toDto(getOrderEntityByIdOrThrowException(id));
+            }
+
+            boolean completed = orderTransactionalService.completeCancellation(id);
+
+            if (!completed) {
+                var actualOrder = getOrderEntityByIdOrThrowException(id);
+
+                if (actualOrder.getStatus() != OrderStatus.CANCELLED) {
+                    log.warn("Reservation released, but order was not cancelled: orderId={}", id);
+                }
+            }
+
+        } catch (ResourceAccessException
+             | HttpServerErrorException
+             | CallNotPermittedException e) {
+
+        log.warn("Payment refunded, but warehouse reservation "
+                        + "release is pending: orderId={}", id, e);
+        }
+
+        var savedEntity = getOrderEntityByIdOrThrowException(id);
+
+        return orderMapper.toDto(savedEntity);
+    }
 }

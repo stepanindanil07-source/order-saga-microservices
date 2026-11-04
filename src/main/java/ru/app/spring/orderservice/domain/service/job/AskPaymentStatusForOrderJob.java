@@ -55,6 +55,8 @@ public class AskPaymentStatusForOrderJob {
                     continue;
                 }
 
+                orderTransactionalService.setPaymentId(orderEntity.getId(), response.orderId());
+
                 if (response.status() == PaymentStatus.SUCCEEDED) {
                     boolean markedPaid = orderTransactionalService.markPaid(orderEntity.getId());
 

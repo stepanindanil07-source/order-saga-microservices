@@ -32,5 +32,13 @@ public class PaymentGatewayService {
         return paymentServiceHttpClient.getPaymentByOrderId(orderId);
     }
 
+    @Retry(name = "paymentService")
+    @CircuitBreaker(name = "paymentService" )
+    public PaymentResponseDto refund(
+            Long paymentId
+    ){
+        return paymentServiceHttpClient.refund(paymentId);
+    }
+
 
 }

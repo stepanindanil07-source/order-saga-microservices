@@ -23,11 +23,15 @@ public interface PaymentServiceHttpClient {
             @RequestBody PaymentRequestDto paymentRequest
     );
 
-    @GetExchange("product{id}")
+    @GetExchange("/product{id}")
     PaymentResponseDto getPaymentByOrderId(
             @PathVariable("id") Long id
     );
 
+    @PostExchange("/{id}/refund")
+    PaymentResponseDto refund(
+            @PathVariable("id") Long id
+    );
 
 
 }

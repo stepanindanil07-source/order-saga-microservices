@@ -2,6 +2,7 @@ package ru.app.spring.orderservice.domain.db.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import ru.app.spring.orderservice.domain.enums.CancellationType;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
 
 import java.math.BigDecimal;
@@ -47,6 +48,16 @@ public class OrderEntity {
 
     @Column(name = "payment_pending_at")
     private LocalDateTime paymentPendingAt;
+
+    @Column(name = "reserved_at")
+    private LocalDateTime reservedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancellation_type")
+    private CancellationType cancellationType;
+
+    @Column(name = "payment_id")
+    private Long paymentId;
 
     @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, mappedBy = "orderEntity", orphanRemoval = true)
     @Builder.Default
