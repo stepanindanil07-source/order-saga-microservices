@@ -62,7 +62,7 @@ public class PaymentController {
             @Positive @RequestParam(required = false) Long orderId,
 
             @Digits(integer = 11, fraction = 2)
-            @DecimalMin("0,01")
+            @DecimalMin("0.01")
             @RequestParam(required = false) BigDecimal amount,
 
             @RequestParam(required = false) CurrencyType currencyType,

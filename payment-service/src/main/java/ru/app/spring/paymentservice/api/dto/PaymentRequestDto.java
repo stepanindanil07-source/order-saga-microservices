@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 
 public record PaymentRequestDto(
         @Positive @NotNull Long orderId,
-        @Digits(integer = 11, fraction = 2) @DecimalMin("0,01") BigDecimal amount,
+        @Digits(integer = 11, fraction = 2) @DecimalMin("0.01") BigDecimal amount,
         @NotBlank CurrencyType currencyType
 ) {
 }
