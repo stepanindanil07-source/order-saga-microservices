@@ -83,6 +83,15 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/payments_db
     depends_on: *infra
 
+  delivery-service:
+    build: ./delivery-service
+    ports:
+      - "8083:8083"
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:postgresql://postgres:5432/delivery_db
+    depends_on: *infra
+
   order-service:
     build: ./order-service
     ports:

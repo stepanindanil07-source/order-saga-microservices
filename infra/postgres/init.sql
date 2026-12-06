@@ -2,3 +2,4 @@
 CREATE DATABASE orders_db;
 CREATE DATABASE payments_db;
 CREATE DATABASE warehouse_db;
+CREATE DATABASE delivery_db;

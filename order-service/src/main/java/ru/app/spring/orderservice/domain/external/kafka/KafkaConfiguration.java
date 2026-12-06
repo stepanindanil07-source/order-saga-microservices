@@ -102,4 +102,29 @@ public class KafkaConfiguration {
 
         return factory;
     }
+
+    @Bean
+    DefaultKafkaConsumerFactory<Long, String> deliveryEventConsumerFactory(KafkaProperties properties) {
+        Map<String, Object> consumerProperties = properties.buildConsumerProperties();
+
+        consumerProperties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, LongDeserializer.class);
+        consumerProperties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        consumerProperties.put(ConsumerConfig.GROUP_ID_CONFIG, "order-service-delivery");
+        consumerProperties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+        consumerProperties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+
+        return new DefaultKafkaConsumerFactory<>(consumerProperties);
+    }
+
+    @Bean
+    ConcurrentKafkaListenerContainerFactory<Long, String>
+    deliveryEventKafkaListenerContainerFactory(DefaultKafkaConsumerFactory<Long, String> deliveryEventConsumerFactory) {
+
+        var factory = new ConcurrentKafkaListenerContainerFactory<Long, String>();
+
+        factory.setConsumerFactory(deliveryEventConsumerFactory);
+        factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
+
+        return factory;
+    }
 }
