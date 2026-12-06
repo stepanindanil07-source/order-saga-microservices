@@ -38,17 +38,14 @@ public class RetryCheckingPaymentStatusJob {
     }
 
     private void checkPendingPayments(Pageable pageable) {
-        var payments = paymentRepository.findByStatus(
-                PaymentStatus.PENDING,
-                pageable
-        );
+        var payments = paymentRepository.findByStatus(PaymentStatus.PENDING, pageable);
 
         for (var payment : payments.getContent()) {
             Long paymentId = payment.getId();
+            Long orderId   = payment.getOrderId();
 
             try {
-                PaymentStatus actualStatus =
-                        paymentGateway.checkPaymentStatus(paymentId);
+                PaymentStatus actualStatus = paymentGateway.checkPaymentStatus(paymentId);
 
                 if (actualStatus == null) {
                     log.warn("Gateway returned null status: paymentId={}", paymentId);
@@ -60,28 +57,19 @@ public class RetryCheckingPaymentStatusJob {
                     continue;
                 }
 
-                boolean updated;
-
                 if (actualStatus == PaymentStatus.SUCCEEDED) {
-                    updated =
-                            paymentTransactionalService
-                                    .changeStatusToSucceeded(paymentId, PaymentStatusChangeReason.PAYMENT_SUCCEEDED_RECOVERED);
+                    paymentTransactionalService.succeededWithOutbox(
+                            paymentId, orderId, PaymentStatusChangeReason.PAYMENT_SUCCEEDED_RECOVERED);
+                    log.info("Payment status recovered to SUCCEEDED: paymentId={}", paymentId);
 
                 } else if (actualStatus == PaymentStatus.FAILED) {
-                    updated =
-                            paymentTransactionalService
-                                    .changeStatusToFailed(paymentId, PaymentStatusChangeReason.PAYMENT_FAILED_RECOVERED);
+                    paymentTransactionalService.failedWithOutbox(
+                            paymentId, orderId, PaymentStatusChangeReason.PAYMENT_FAILED_RECOVERED);
+                    log.info("Payment status recovered to FAILED: paymentId={}", paymentId);
 
                 } else {
-                    log.warn(
-                            "Unexpected gateway status for pending payment: paymentId={}, status={}", paymentId, actualStatus);
-                    continue;
-                }
-
-                if (updated) {
-                    log.info("Payment status recovered: paymentId={}, status={}",paymentId, actualStatus);
-                } else {
-                    log.info("Payment status was not changed, possibly already updated: paymentId={}", paymentId);
+                    log.warn("Unexpected gateway status for pending payment: paymentId={}, status={}",
+                            paymentId, actualStatus);
                 }
 
             } catch (RuntimeException e) {
@@ -95,6 +83,8 @@ public class RetryCheckingPaymentStatusJob {
 
         for (var payment : payments.getContent()) {
             Long paymentId = payment.getId();
+            Long orderId   = payment.getOrderId();
+
             try {
                 PaymentStatus actualStatus = paymentGateway.checkPaymentStatus(paymentId);
 
@@ -104,7 +94,16 @@ public class RetryCheckingPaymentStatusJob {
                 }
 
                 if (actualStatus == PaymentStatus.REFUNDED) {
-                    completeRefundIfConfirmed(paymentId);
+                    paymentTransactionalService.refundedWithOutbox(
+                            paymentId, orderId, PaymentStatusChangeReason.REFUND_CONFIRMED_RECOVERED);
+                    log.info("Refund recovered successfully: paymentId={}", paymentId);
+                    continue;
+                }
+
+                if (actualStatus == PaymentStatus.REFUND_FAILED) {
+                    paymentTransactionalService.refundFailedWithOutbox(
+                            paymentId, orderId, PaymentStatusChangeReason.REFUND_FAILED_BY_GATEWAY);
+                    log.info("Refund marked REFUND_FAILED on recovery: paymentId={}", paymentId);
                     continue;
                 }
 
@@ -112,11 +111,16 @@ public class RetryCheckingPaymentStatusJob {
                     PaymentStatus refundStatus = paymentGateway.refund(paymentId);
 
                     if (refundStatus == PaymentStatus.REFUNDED) {
-                        completeRefundIfConfirmed(paymentId);
+                        paymentTransactionalService.refundedWithOutbox(
+                                paymentId, orderId, PaymentStatusChangeReason.REFUND_CONFIRMED_RECOVERED);
+                        log.info("Refund recovered (re-issued): paymentId={}", paymentId);
+                    } else if (refundStatus == PaymentStatus.REFUND_FAILED) {
+                        paymentTransactionalService.refundFailedWithOutbox(
+                                paymentId, orderId, PaymentStatusChangeReason.REFUND_FAILED_BY_GATEWAY);
+                        log.info("Refund failed on re-issue: paymentId={}", paymentId);
                     } else {
-                        log.info("Refund is not confirmed yet: paymentId={}, gatewayStatus={}", paymentId, refundStatus);
+                        log.info("Refund not confirmed yet: paymentId={}, gatewayStatus={}", paymentId, refundStatus);
                     }
-
                     continue;
                 }
 
@@ -125,17 +129,6 @@ public class RetryCheckingPaymentStatusJob {
             } catch (RuntimeException e) {
                 log.warn("Could not recover refund: paymentId={}", paymentId, e);
             }
-        }
-    }
-
-    private void completeRefundIfConfirmed(Long paymentId) {
-        boolean updated =
-                paymentTransactionalService.completeRefund(paymentId, PaymentStatusChangeReason.REFUND_CONFIRMED_RECOVERED);
-
-        if (updated) {
-            log.info("Refund recovered successfully: paymentId={}", paymentId);
-        } else {
-            log.info("Refund status was not changed, possibly already updated: paymentId={}", paymentId);
         }
     }
 }

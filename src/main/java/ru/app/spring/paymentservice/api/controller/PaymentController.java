@@ -37,7 +37,7 @@ public class PaymentController {
                 .body(paymentService.create(paymentRequestDto,idempotencyKey));
     }
 
-    @GetMapping("/get/{id}")
+    @GetMapping("/{id}")
     public ResponseEntity<PaymentResponseDto> getByPaymentId(
             @Positive @PathVariable("id") Long paymentId
     ) {
@@ -49,7 +49,7 @@ public class PaymentController {
 
     @GetMapping()
     public ResponseEntity<PaymentResponseDto> getByOrderId(
-            @Positive @RequestParam Long orderId
+            @Positive @RequestParam("id") Long orderId
     ) {
         log.info("GetByOrderId payment api method is avoid with order id={}", orderId);
 

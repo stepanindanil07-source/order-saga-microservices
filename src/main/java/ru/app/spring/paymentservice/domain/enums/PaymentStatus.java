@@ -5,5 +5,6 @@ public enum PaymentStatus {
     SUCCEEDED,
     FAILED,
     REFUNDING,
-    REFUNDED
+    REFUNDED,
+    REFUND_FAILED
 }

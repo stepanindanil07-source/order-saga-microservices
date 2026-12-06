@@ -132,8 +132,15 @@ public class FakePaymentGateway implements PaymentGateway {
                         "Payment already refunded: paymentId={}",
                         paymentId
                 );
-
                 return PaymentStatus.REFUNDED;
+            }
+
+            if (payment.currentStatus == PaymentStatus.REFUND_FAILED) {
+                log.info(
+                        "Payment refund already failed: paymentId={}",
+                        paymentId
+                );
+                return PaymentStatus.REFUND_FAILED;
             }
 
             if (payment.currentStatus != PaymentStatus.SUCCEEDED) {
@@ -141,6 +148,18 @@ public class FakePaymentGateway implements PaymentGateway {
                         "Cannot refund payment " + paymentId
                                 + " with status " + payment.currentStatus
                 );
+            }
+
+            // Rule: if the amount has exactly 66 cents, reject the refund
+            if (getCents(payment.amount) == 66) {
+                payment.currentStatus = PaymentStatus.REFUND_FAILED;
+
+                log.info(
+                        "Fake payment refund rejected (66-cents rule): paymentId={}",
+                        paymentId
+                );
+
+                return PaymentStatus.REFUND_FAILED;
             }
 
             payment.currentStatus = PaymentStatus.REFUNDED;
