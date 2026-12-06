@@ -8,12 +8,8 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
 public record ProductRequestDto(
-        @NotBlank
-        String  name,
-
-        @NotBlank
-        String  sku,
-
+        @NotBlank String  name,
+        @NotBlank String  sku,
         @DecimalMin(value = "0",inclusive = false)
         @Digits(integer = 11, fraction = 2)
         @NotNull

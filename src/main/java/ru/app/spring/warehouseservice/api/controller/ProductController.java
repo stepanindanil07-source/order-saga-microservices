@@ -11,8 +11,6 @@ import org.springframework.web.bind.annotation.*;
 import ru.app.spring.warehouseservice.api.dto.productDto.ProductRequestDto;
 import ru.app.spring.warehouseservice.api.dto.productDto.ProductResponseDto;
 import ru.app.spring.warehouseservice.api.dto.productDto.ProductSearchFilter;
-import ru.app.spring.warehouseservice.api.dto.reservationDto.ReservationRequestDto;
-import ru.app.spring.warehouseservice.api.dto.reservationDto.ReservationResponseDto;
 import ru.app.spring.warehouseservice.domain.enums.ProductStatus;
 import ru.app.spring.warehouseservice.domain.service.ProductService;
 

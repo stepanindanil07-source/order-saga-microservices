@@ -1,4 +1,4 @@
-package ru.app.spring.warehouseservice.api.dto.reservationDto;
+package ru.app.spring.warehouseservice.domain.exceptionWork.entity;
 
 public record InsufficientItem(
         Long productId,

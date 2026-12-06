@@ -9,7 +9,13 @@ import java.util.List;
 
 
 @Entity
-@Table(name = "reservations")
+@Table(name = "reservations",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uq_reservations_order_id",
+                        columnNames = "order_id"
+                )
+        })
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -28,9 +34,6 @@ public class ReservationEntity {
 
     @Column(name = "order_id")
     private Long orderId;
-
-    @Column(name = "idempotency_key")
-    private String idempotencyKey;
 
     @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, mappedBy = "reservationEntity", orphanRemoval = true)
     @Builder.Default

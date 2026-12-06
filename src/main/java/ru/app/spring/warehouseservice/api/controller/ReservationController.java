@@ -23,7 +23,8 @@ public class ReservationController {
 
     private final ReservationService reservationService;
 
-    @PostMapping()
+
+/*    @PostMapping()
     public ResponseEntity<ReservationResponseDto> create(
             @RequestHeader("Idempotency-Key") @Size(min = 1, max = 100) String idempotencyKey,
             @Valid @RequestBody ReservationRequestDto request
@@ -32,7 +33,7 @@ public class ReservationController {
 
         return ResponseEntity.status(HttpStatus.OK)
                 .body(reservationService.create(request,idempotencyKey));
-    }
+    }*/
 
     @GetMapping("/{orderId}")
     public ResponseEntity<ReservationResponseDto> getById(

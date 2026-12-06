@@ -15,11 +15,9 @@ public interface ReservationEntityRepository extends JpaRepository<ReservationEn
        SELECT r FROM ReservationEntity r
        LEFT JOIN FETCH r.reservedItems
        WHERE r.orderId = :orderId
-       AND r.idempotencyKey = :idempotencyKey
     """)
-    Optional<ReservationEntity> findByOrderIdAndIdempotencyKey(
-            @Param("orderId") Long orderId,
-            @Param("idempotencyKey") String idempotencyKey
+    Optional<ReservationEntity> findByOrderId(
+            @Param("orderId") Long orderId
     );
 
     @Modifying
@@ -34,3 +32,4 @@ public interface ReservationEntityRepository extends JpaRepository<ReservationEn
             @Param("status")ReservationStatus status
             );
 }
+

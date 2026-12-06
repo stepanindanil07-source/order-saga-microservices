@@ -1,6 +1,6 @@
 package ru.app.spring.warehouseservice.domain.exceptionWork.customException;
 
-import ru.app.spring.warehouseservice.api.dto.reservationDto.InsufficientItem;
+import ru.app.spring.warehouseservice.domain.exceptionWork.entity.InsufficientItem;
 
 import java.util.List;
 
