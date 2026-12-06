@@ -32,7 +32,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDto> handleEntityNotFoundException(
             EntityNotFoundException e
     ) {
-        log.error("Handle EntityNotFoundExeption",e, e.getMessage());
+        log.error("Handle EntityNotFoundExeption: {}", e.getMessage());
 
         var errorDTO = new ErrorResponseDto(
                 HttpStatus.NOT_FOUND.value(),
@@ -50,7 +50,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<InsufficientStockExceptionResponseDto> handleInsufficientStockException(
             InsufficientStockException e
     ){
-        log.error("Handle InsufficientStockException", e.getMessage());
+        log.error("Handle InsufficientStockException: {}", e.getMessage());
 
         var errorDTO = new InsufficientStockExceptionResponseDto(
                 HttpStatus.CONFLICT.value(),
@@ -69,7 +69,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDto> handleBadRequest(
             IllegalStateException e
     ) {
-        log.error("Handle BadRequest", e.getMessage());
+        log.error("Handle BadRequest: {}", e.getMessage());
 
         var errorDTO = new ErrorResponseDto(
                 HttpStatus.CONTINUE.value(),
@@ -89,7 +89,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDto> handleDuplicateSkuException(
             Exception e
     ) {
-        log.error("Handle DuplicateSkuException", e.getMessage());
+        log.error("Handle DuplicateSkuException: {}", e.getMessage());
 
         var errorDTO = new ErrorResponseDto(
                 HttpStatus.CONTINUE.value(),
@@ -112,7 +112,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDto> handleSpringException(
             Exception e
     ){
-        log.error("Handle Valid", e.getMessage());
+        log.error("Handle Valid: {}", e.getMessage());
 
         var errorDTO = new ErrorResponseDto(
                 HttpStatus.BAD_REQUEST.value(),
@@ -131,7 +131,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDto> handleGenericException(
             Exception e
     ) {
-        log.error("Handle Internal Servre", e.getMessage());
+        log.error("Unhandled exception", e);
 
         var errorDTO = new ErrorResponseDto(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),

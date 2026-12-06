@@ -30,7 +30,7 @@ public class GlobalExceptionHandler {
             PaymentWasFailedException.class,
     })
     public ResponseEntity<ExceptionDto> handlePaymentException(Exception e){
-        log.error("Handle Payment Exception", e.getMessage());
+        log.error("Handle Payment Exception: {}", e.getMessage());
 
         var exceptionDto = new ExceptionDto(
                 HttpStatus.PAYMENT_REQUIRED.value(),
@@ -51,7 +51,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionDto> handleConflictException(
             Exception e
     ){
-        log.error("Handle Conflict Exception", e.getMessage());
+        log.error("Handle Conflict Exception: {}", e.getMessage());
 
         var exceptionDto = new ExceptionDto(
                 HttpStatus.CONFLICT.value(),
@@ -70,7 +70,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionDto> handleNotFoundException(
             Exception e
     ){
-        log.error("Handle Not Found Exception", e.getMessage());
+        log.error("Handle Not Found Exception: {}", e.getMessage());
 
         var exceptionDto = new ExceptionDto(
                 HttpStatus.NOT_FOUND.value(),
@@ -95,7 +95,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionDto> handleValidationException(
             Exception e
     ){
-        log.error("Handle Validation Exception", e.getMessage());
+        log.error("Handle Validation Exception: {}", e.getMessage());
 
         var exceptionDto = new ExceptionDto(
                 HttpStatus.BAD_REQUEST.value(),
@@ -111,7 +111,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionDto> handleInternalServerException(
             Exception e
     ){
-        log.error("Handle Internal Server Exception", e.getMessage());
+        log.error("Unhandled exception", e);
 
         var exceptionDto = new ExceptionDto(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),

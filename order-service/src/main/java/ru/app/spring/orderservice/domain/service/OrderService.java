@@ -212,6 +212,9 @@ public class OrderService {
                 throw new OrderedProductDeactivatedOnWarehouse(
                         "Product is not active on warehouse, id= " + response.productId());
             }
+
+            item.setUnitPrice(response.price());
+            totalPrice = totalPrice.add(response.price().multiply(BigDecimal.valueOf(item.getQuantity())));
         }
         orderEntity.setTotalAmount(totalPrice);
     }

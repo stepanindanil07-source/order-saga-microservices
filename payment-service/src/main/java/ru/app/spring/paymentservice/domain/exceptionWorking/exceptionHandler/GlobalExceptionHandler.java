@@ -30,7 +30,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionDto> handleConflictException(
             Exception e
     ){
-      log.error("handleConflict", e.getMessage());
+      log.error("handleConflict: {}", e.getMessage());
 
       var exceptionDto = new ExceptionDto(
               HttpStatus.CONFLICT.value(),
@@ -49,7 +49,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionDto> handlePaymentGatewayTimeoutException(
             Exception e
     ){
-        log.error("handlePaymentGatewayTimeout", e.getMessage());
+        log.error("handlePaymentGatewayTimeout: {}", e.getMessage());
         var exceptionDto = new ExceptionDto(
                 HttpStatus.REQUEST_TIMEOUT.value(),
                 "Timeout Exception",
