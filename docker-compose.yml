@@ -1,9 +1,16 @@
 name: order-saga
 
 x-service-env: &service-env
-  DB_USERNAME: postgres
-  DB_PASSWORD: postgres
+  DB_USERNAME: ${POSTGRES_USER:-postgres}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
   KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+
+# a service is "healthy" when Spring says it is ready to take traffic (DB and Kafka are up)
+x-service-healthcheck: &service-healthcheck
+  interval: 5s
+  timeout: 3s
+  start_period: 30s
+  retries: 20
 
 services:
   postgres:
@@ -12,13 +19,13 @@ services:
     ports:
       - "${POSTGRES_PORT:-5433}:5432"
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: pg_isready -U postgres
+      test: pg_isready -U $${POSTGRES_USER}
       interval: 5s
       timeout: 5s
       retries: 10
@@ -63,6 +70,10 @@ services:
 
   warehouse-service:
     build: ./warehouse-service
+    restart: unless-stopped
+    healthcheck:
+      <<: *service-healthcheck
+      test: curl -fs http://localhost:8080/actuator/health/readiness || exit 1
     ports:
       - "8080:8080"
     environment:
@@ -76,6 +87,10 @@ services:
 
   payment-service:
     build: ./payment-service
+    restart: unless-stopped
+    healthcheck:
+      <<: *service-healthcheck
+      test: curl -fs http://localhost:8082/actuator/health/readiness || exit 1
     ports:
       - "8082:8082"
     environment:
@@ -85,6 +100,10 @@ services:
 
   delivery-service:
     build: ./delivery-service
+    restart: unless-stopped
+    healthcheck:
+      <<: *service-healthcheck
+      test: curl -fs http://localhost:8083/actuator/health/readiness || exit 1
     ports:
       - "8083:8083"
     environment:
@@ -94,6 +113,10 @@ services:
 
   order-service:
     build: ./order-service
+    restart: unless-stopped
+    healthcheck:
+      <<: *service-healthcheck
+      test: curl -fs http://localhost:8081/actuator/health/readiness || exit 1
     ports:
       - "8081:8081"
     environment:
@@ -104,9 +127,9 @@ services:
     depends_on:
       <<: *infra
       warehouse-service:
-        condition: service_started
+        condition: service_healthy
       payment-service:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   postgres_data:
