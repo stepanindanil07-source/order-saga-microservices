@@ -21,8 +21,8 @@ import ru.app.spring.orderservice.domain.external.kafka.incomingDto.PaymentSucce
 import ru.app.spring.orderservice.domain.external.kafka.incomingDto.RefundFailedEventDto;
 import ru.app.spring.orderservice.domain.external.kafka.incomingDto.StockReservationFailedEventDto;
 import ru.app.spring.orderservice.domain.external.kafka.incomingDto.StockReservedEventDto;
-import com.fasterxml.jackson.core.JacksonException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.time.LocalDateTime;

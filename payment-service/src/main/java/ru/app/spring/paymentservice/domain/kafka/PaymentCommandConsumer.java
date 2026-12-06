@@ -1,7 +1,7 @@
 package ru.app.spring.paymentservice.domain.kafka;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -39,7 +39,7 @@ public class PaymentCommandConsumer {
                 return;
             }
 
-            switch (typeNode.asText()) {
+            switch (typeNode.asString()) {
 
                 case "PAYMENT_REQUESTED" -> {
                     PaymentRequestedCommandDto command = objectMapper.treeToValue(rootNode, PaymentRequestedCommandDto.class);
@@ -51,7 +51,7 @@ public class PaymentCommandConsumer {
                     handlerService.handleRefundRequested(command);
                 }
 
-                default -> throw new IllegalArgumentException("Unknown payment command type: " + typeNode.asText());
+                default -> throw new IllegalArgumentException("Unknown payment command type: " + typeNode.asString());
             }
 
         } catch (Exception e) {

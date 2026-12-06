@@ -1,6 +1,6 @@
 package ru.app.spring.orderservice.domain.exception.exceptionHandler;
 
-import com.fasterxml.jackson.core.JsonParseException;
+import tools.jackson.core.exc.StreamReadException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -85,7 +85,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(exception = {
             MethodArgumentNotValidException.class,
             ConstraintViolationException.class,
-            JsonParseException.class,
+            StreamReadException.class,
             HttpMessageNotReadableException.class,
             TypeMismatchException.class,
             MissingRequestHeaderException.class,

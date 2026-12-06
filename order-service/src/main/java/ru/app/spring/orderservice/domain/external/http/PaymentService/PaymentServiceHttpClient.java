@@ -24,9 +24,9 @@ public interface PaymentServiceHttpClient {
             @RequestBody PaymentRequestDto paymentRequest
     );
 
-    @GetExchange()
+    @GetExchange("/by-order/{orderId}")
     PaymentResponseDto getPaymentByOrderId(
-            @RequestParam("orderId") Long orderId
+            @PathVariable("orderId") Long orderId
     );
 
 

@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 import ru.app.spring.orderservice.domain.external.kafka.incomingDto.StockReservationFailedEventDto;
 import ru.app.spring.orderservice.domain.external.kafka.incomingDto.StockReservedEventDto;
 import ru.app.spring.orderservice.domain.service.WarehouseReservationResultService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @RequiredArgsConstructor
@@ -33,7 +33,7 @@ public class WarehouseEventConsumer {
                 throw new IllegalArgumentException("Warehouse event has no type");
             }
 
-            switch (typeNode.asText()) {
+            switch (typeNode.asString()) {
 
                 case "STOCK_RESERVED" -> {
                     StockReservedEventDto event =
@@ -55,9 +55,9 @@ public class WarehouseEventConsumer {
                     resultService.handleStockReservationFailed(event);
                 }
 
-                default -> throw new IllegalArgumentException("Unknown warehouse event type: " + typeNode.asText());
+                default -> throw new IllegalArgumentException("Unknown warehouse event type: " + typeNode.asString());
             }
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new RuntimeException("Failed to deserialize warehouse event: " + record.value(), e);
         }
     }

@@ -8,6 +8,7 @@ import ru.app.spring.paymentservice.domain.enums.PaymentStatusChangeReason;
 import java.time.Instant;
 
 @Entity
+@Table(name = "payment_status_history")
 @Getter
 @Setter
 @NoArgsConstructor

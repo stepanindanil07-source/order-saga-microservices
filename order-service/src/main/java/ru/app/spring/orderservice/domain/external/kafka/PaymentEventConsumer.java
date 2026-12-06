@@ -1,7 +1,7 @@
 package ru.app.spring.orderservice.domain.external.kafka;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -41,7 +41,7 @@ public class PaymentEventConsumer {
                 return;
             }
 
-            switch (typeNode.asText()) {
+            switch (typeNode.asString()) {
 
                 case "PAYMENT_SUCCEEDED" -> {
                     PaymentSucceededEventDto event = objectMapper.treeToValue(rootNode, PaymentSucceededEventDto.class);
@@ -63,7 +63,7 @@ public class PaymentEventConsumer {
                     handlerService.handleRefundFailed(event);
                 }
 
-                default -> throw new IllegalArgumentException("Unknown payment event type: " + typeNode.asText());
+                default -> throw new IllegalArgumentException("Unknown payment event type: " + typeNode.asString());
             }
 
         } catch (Exception e) {
