@@ -45,4 +45,17 @@ public interface StockEntityRepository extends JpaRepository<StockEntity, Long> 
             @Param("reserved") Integer reserved
     );
 
+
+    @Modifying
+    @Query("""
+        UPDATE StockEntity s
+        SET s.quantity = s.quantity - :quantity,
+            s.reserved = s.reserved - :quantity
+        WHERE s.id = :id
+        AND s.reserved >= :quantity
+    """)
+    int commitReserved(
+            @Param("id") Long id,
+            @Param("quantity") Integer quantity
+    );
 }

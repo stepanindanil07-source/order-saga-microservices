@@ -132,7 +132,7 @@ public class OutboxPublisherJob {
 
     private String getTopicForEventType(OutboxEventType eventType) {
         return switch (eventType) {
-            case ORDER_CREATED, ORDER_CANCELED -> "order-events";
+            case ORDER_CREATED, ORDER_CANCELED, ORDER_PAID -> "order-events";
             case PAYMENT_REQUESTED, REFUND_REQUESTED -> "payment-commands";
         };
     }

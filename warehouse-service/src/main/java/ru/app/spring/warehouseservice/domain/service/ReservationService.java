@@ -142,6 +142,12 @@ public class ReservationService {
             throw new ReservationAlreadyReleasedException("Reservation is already released");
         }
 
+        // COMMITTED: товар уже списан после оплаты, на склад его не возвращаем (решение в README)
+        if (ReservationStatus.COMMITTED.equals(reservationEntity.getStatus())) {
+            log.info("Reservation already COMMITTED, nothing to release for orderId={}", orderId);
+            return reservationMapper.toDto(reservationEntity);
+        }
+
         // REJECTED резерв не менял остатки — снимать нечего
         if (ReservationStatus.REJECTED.equals(reservationEntity.getStatus())) {
             log.info("Reservation was REJECTED, nothing to release for orderId={}", orderId);
@@ -156,5 +162,38 @@ public class ReservationService {
         }
 
         return reservationMapper.toDto(reservationEntity);
+    }
+
+    /**
+     * Turns an ACTIVE reservation into a final write-off after the order is paid.
+     * Status change is a conditional UPDATE, so a repeated event cannot write off twice.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public boolean commit(Long orderId) {
+        var reservation = reservationEntityRepository.findByOrderId(orderId).orElse(null);
+
+        if (reservation == null) {
+            log.warn("No reservation to commit for orderId={}", orderId);
+            return false;
+        }
+
+        int changed = reservationEntityRepository.changeStatusIfCurrent(
+                reservation.getId(), ReservationStatus.ACTIVE, ReservationStatus.COMMITTED);
+
+        if (changed != 1) {
+            log.warn("Reservation for orderId={} is {}, commit skipped", orderId, reservation.getStatus());
+            return false;
+        }
+
+        for (ReservedItemEntity item : reservation.getReservedItems()) {
+            int updated = stockEntityRepository.commitReserved(item.getProductId(), item.getReserved());
+            if (updated != 1) {
+                throw new IllegalStateException(
+                        "Could not write off productId=" + item.getProductId() + " for orderId=" + orderId);
+            }
+        }
+
+        log.info("Reservation committed for orderId={}", orderId);
+        return true;
     }
 }

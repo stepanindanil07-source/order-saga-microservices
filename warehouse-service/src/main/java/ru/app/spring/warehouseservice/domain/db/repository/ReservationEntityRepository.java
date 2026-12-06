@@ -31,5 +31,17 @@ public interface ReservationEntityRepository extends JpaRepository<ReservationEn
             @Param("id") Long id,
             @Param("status")ReservationStatus status
             );
-}
 
+    @Modifying
+    @Query("""
+        UPDATE ReservationEntity r
+        SET r.status = :newStatus
+        WHERE r.id = :id
+        AND r.status = :currentStatus
+    """)
+    int changeStatusIfCurrent(
+            @Param("id") Long id,
+            @Param("currentStatus") ReservationStatus currentStatus,
+            @Param("newStatus") ReservationStatus newStatus
+    );
+}

@@ -9,6 +9,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import ru.app.spring.warehouseservice.domain.external.kafka.incomingDto.OrderCancelledEventDto;
 import ru.app.spring.warehouseservice.domain.external.kafka.incomingDto.OrderCreatedEventDto;
+import ru.app.spring.warehouseservice.domain.external.kafka.incomingDto.OrderPaidEventDto;
 import ru.app.spring.warehouseservice.domain.service.OrdersEventHandler;
 
 @Component
@@ -45,6 +46,12 @@ public class OrderEventConsumer {
                 OrderCreatedEventDto event =
                         objectMapper.treeToValue(json, OrderCreatedEventDto.class);
                 resultService.createHandle(event);
+            }
+
+            case "ORDER_PAID" -> {
+                OrderPaidEventDto event =
+                        objectMapper.treeToValue(json, OrderPaidEventDto.class);
+                resultService.commitHandle(event);
             }
 
             default -> throw new IllegalArgumentException(

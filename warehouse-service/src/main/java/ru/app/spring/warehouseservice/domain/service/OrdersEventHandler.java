@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.app.spring.warehouseservice.domain.db.repository.ProcessedEventEntityRepository;
 import ru.app.spring.warehouseservice.domain.external.kafka.incomingDto.OrderCancelledEventDto;
 import ru.app.spring.warehouseservice.domain.external.kafka.incomingDto.OrderCreatedEventDto;
+import ru.app.spring.warehouseservice.domain.external.kafka.incomingDto.OrderPaidEventDto;
 
 import java.time.Instant;
 
@@ -74,5 +75,23 @@ public class OrdersEventHandler {
             case ALREADY_EXISTS ->
                 log.info("Reservation already exists, orderId={}", event.orderId());
         }
+    }
+
+    @Transactional
+    public void commitHandle(OrderPaidEventDto event) {
+
+        int inserted = processedEventEntityRepository.registerEvent(
+                event.eventId(),
+                event.eventType(),
+                event.orderId(),
+                Instant.now()
+        );
+
+        if (inserted == 0) {
+            log.info("Duplicate OrderPaid event, eventId={}", event.eventId());
+            return;
+        }
+
+        reservationService.commit(event.orderId());
     }
 }

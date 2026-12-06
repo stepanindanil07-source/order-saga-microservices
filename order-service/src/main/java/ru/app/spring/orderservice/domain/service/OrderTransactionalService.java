@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.app.spring.orderservice.api.dto.OrderItemDto;
 import ru.app.spring.orderservice.domain.external.kafka.outgoingDto.OrderCancelledEventDto;
 import ru.app.spring.orderservice.domain.external.kafka.outgoingDto.OrderCreatedEventDto;
+import ru.app.spring.orderservice.domain.external.kafka.outgoingDto.OrderPaidEventDto;
 import ru.app.spring.orderservice.domain.external.kafka.outgoingDto.PaymentRequestedCommandDto;
 import ru.app.spring.orderservice.domain.external.kafka.outgoingDto.RefundRequestedCommandDto;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
@@ -413,6 +414,7 @@ public class OrderTransactionalService {
         if (changed == 1) {
             // Also persist paymentId
             orderRepository.setPaymentId(event.orderId(), event.paymentId());
+            saveOrderPaidEvent(event.orderId());
             return PaymentEventProcessingResult.APPLIED;
         }
 
@@ -524,6 +526,47 @@ public class OrderTransactionalService {
         }
 
         return PaymentEventProcessingResult.APPLIED;
+    }
+
+    private void saveOrderPaidEvent(Long orderId) {
+
+        var order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalStateException("Order not found for OrderPaid event, orderId=" + orderId));
+
+        List<OrderItemDto> items = order.getItems().stream()
+                .map(item -> new OrderItemDto(item.getProductId(), item.getQuantity()))
+                .toList();
+
+        var event = new OrderPaidEventDto(
+                UUID.randomUUID(),
+                OutboxEventType.ORDER_PAID,
+                orderId,
+                order.getCustomerId(),
+                items,
+                Instant.now(),
+                1
+        );
+
+        saveOutboxEvent(orderId, event.eventId(), OutboxEventType.ORDER_PAID, event);
+    }
+
+    private void saveOutboxEvent(Long orderId, UUID eventId, OutboxEventType type, Object event) {
+        String payload;
+
+        try {
+            payload = objectMapper.writeValueAsString(event);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Could not serialize " + type + " event for orderId=" + orderId, e);
+        }
+
+        orderOutboxEventRepository.save(OrderOutboxEventEntity.builder()
+                .eventId(eventId)
+                .orderId(orderId)
+                .payload(payload)
+                .eventType(type)
+                .status(OutboxStatus.NEW)
+                .attemptCount(0)
+                .build());
     }
 
     private void saveOrderCancelledEvent(Long orderId) {
