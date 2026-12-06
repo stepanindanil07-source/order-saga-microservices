@@ -267,7 +267,7 @@ public class OrderTransactionalService {
 
         int inserted = processedEventEntityRepository.registerEvent(
                 event.eventId(),
-                event.type().name(),
+                event.eventType().name(),
                 event.orderId(),
                 Instant.now()
         );
@@ -295,7 +295,7 @@ public class OrderTransactionalService {
 
         int inserted = processedEventEntityRepository.registerEvent(
                 event.eventId(),
-                event.type().name(),
+                event.eventType().name(),
                 event.orderId(),
                 Instant.now()
         );

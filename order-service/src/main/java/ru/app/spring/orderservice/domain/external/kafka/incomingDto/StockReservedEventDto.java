@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public record StockReservedEventDto(
         UUID eventId,
-        InboxEventType type,
+        InboxEventType eventType,
         Long orderId,
         Instant occurredAt,
         Integer schemaVersion

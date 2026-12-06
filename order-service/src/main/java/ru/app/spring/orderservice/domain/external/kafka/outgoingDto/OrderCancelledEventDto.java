@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public record OrderCancelledEventDto(
         UUID eventId,
-        OutboxEventType type,
+        OutboxEventType eventType,
         Long orderId,
         Instant occurredAt,
         Integer schemaVersion
