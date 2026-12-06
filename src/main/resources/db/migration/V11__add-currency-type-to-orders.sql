@@ -1,0 +1,2 @@
+ALTER TABLE orders
+    ADD COLUMN currency_type VARCHAR(10) NOT NULL DEFAULT 'RUB';

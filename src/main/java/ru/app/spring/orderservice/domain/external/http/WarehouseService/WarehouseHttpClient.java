@@ -26,7 +26,7 @@ public interface WarehouseHttpClient {
             @RequestBody ReservationRequestDto reservationRequestDto
     );
 
-    @PostExchange("reservations/{orderId}/release")
+    @PostExchange("/reservations/{orderId}/release")
     ReservationResponseDto releaseReservationForOrder(
             @PathVariable("orderId") Long orderId
     );

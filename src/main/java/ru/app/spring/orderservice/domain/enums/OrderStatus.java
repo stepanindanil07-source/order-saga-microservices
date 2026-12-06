@@ -8,5 +8,6 @@ public enum OrderStatus {
     CANCELLED,
     PAYMENT_PENDING,
     PAID,
-    CANCELLING
+    CANCELLING,
+    REFUND_FAILED
 }

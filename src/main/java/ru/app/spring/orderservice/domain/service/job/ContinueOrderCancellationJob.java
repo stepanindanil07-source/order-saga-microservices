@@ -10,9 +10,7 @@ import ru.app.spring.orderservice.domain.db.repository.OrderRepository;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
 import ru.app.spring.orderservice.domain.enums.CancellationType;
 import ru.app.spring.orderservice.domain.external.enums.ReservationStatus;
-import ru.app.spring.orderservice.domain.external.dto.PaymentServiceDro.PaymentStatus;
 import ru.app.spring.orderservice.domain.service.OrderTransactionalService;
-import ru.app.spring.orderservice.domain.service.PaymentGatewayService;
 import ru.app.spring.orderservice.domain.service.WarehouseGatewayService;
 
 @Service
@@ -21,7 +19,6 @@ import ru.app.spring.orderservice.domain.service.WarehouseGatewayService;
 public class ContinueOrderCancellationJob {
 
     private final OrderRepository orderRepository;
-    private final PaymentGatewayService paymentGatewayService;
     private final WarehouseGatewayService warehouseGatewayService;
     private final OrderTransactionalService orderTransactionalService;
 
@@ -60,33 +57,18 @@ public class ContinueOrderCancellationJob {
 
                 else if (order.getCancellationType() == CancellationType.PAID_ORDER_CANCELLATION) {
 
-                    Long paymentId = order.getPaymentId();
+                    // Payment refund is now handled by Kafka events (PAYMENT_REFUNDED)
+                    // This job only releases warehouse reservation after refund confirmation
 
-                    if (paymentId == null) {log.warn("PaymentId is null for orderId={}", orderId);
-                        continue;
-                    }
+                    releaseReservationAndComplete(orderId);
 
-                    var paymentResponse = paymentGatewayService.refund(paymentId);
+                }
 
-                    if (paymentResponse == null || paymentResponse.status() == null) {
+                else if (order.getCancellationType() == CancellationType.LATE_PAYMENT_REFUND) {
 
-                        log.warn("PaymentService returned empty response: orderId={}", orderId);
-                        continue;
-                    }
+                    // Late payment refund scenario - also handled via Kafka
+                    releaseReservationAndComplete(orderId);
 
-                    if (paymentResponse.status() == PaymentStatus.REFUNDING) {
-                        log.info("Refund is still processing: orderId={}, paymentId={}", orderId, paymentId);
-                        continue;
-                    }
-
-                    if (paymentResponse.status() == PaymentStatus.REFUNDED) {
-
-                        releaseReservationAndComplete(orderId);
-
-                    } else {
-                        log.warn("Refund is not completed: orderId={}, " + "paymentId={}, status={}",
-                                orderId, paymentId, paymentResponse.status());
-                    }
                 }
 
             } catch (RuntimeException e) {

@@ -4,12 +4,29 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.app.spring.orderservice.api.dto.OrderItemDto;
+import ru.app.spring.orderservice.domain.external.kafka.outgoingDto.OrderCancelledEventDto;
+import ru.app.spring.orderservice.domain.external.kafka.outgoingDto.OrderCreatedEventDto;
+import ru.app.spring.orderservice.domain.external.kafka.outgoingDto.PaymentRequestedCommandDto;
+import ru.app.spring.orderservice.domain.external.kafka.outgoingDto.RefundRequestedCommandDto;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
+import ru.app.spring.orderservice.domain.db.entity.OrderOutboxEventEntity;
 import ru.app.spring.orderservice.domain.db.repository.OrderRepository;
-import ru.app.spring.orderservice.domain.enums.CancellationType;
-import ru.app.spring.orderservice.domain.enums.OrderStatus;
+import ru.app.spring.orderservice.domain.db.repository.OrderOutboxEventRepository;
+import ru.app.spring.orderservice.domain.db.repository.ProcessedEventEntityRepository;
+import ru.app.spring.orderservice.domain.enums.*;
+import ru.app.spring.orderservice.domain.external.kafka.incomingDto.PaymentFailedEventDto;
+import ru.app.spring.orderservice.domain.external.kafka.incomingDto.PaymentRefundedEventDto;
+import ru.app.spring.orderservice.domain.external.kafka.incomingDto.PaymentSucceededEventDto;
+import ru.app.spring.orderservice.domain.external.kafka.incomingDto.RefundFailedEventDto;
+import ru.app.spring.orderservice.domain.external.kafka.incomingDto.StockReservationFailedEventDto;
+import ru.app.spring.orderservice.domain.external.kafka.incomingDto.StockReservedEventDto;
+import com.fasterxml.jackson.core.JacksonException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.*;
 
 @RequiredArgsConstructor
 @Service
@@ -17,10 +34,55 @@ import java.time.LocalDateTime;
 public class OrderTransactionalService {
 
     private final OrderRepository orderRepository;
+    private final OrderOutboxEventRepository orderOutboxEventRepository;
+    private final ObjectMapper objectMapper;
+    private final ProcessedEventEntityRepository processedEventEntityRepository;
 
     @Transactional
-    public OrderEntity createAndSaveOrder(OrderEntity entity) {
-        return orderRepository.save(entity);
+    public OrderEntity createOrderCreatedEventAndSaveOrder(OrderEntity entity) {
+
+        var savedEntity = orderRepository.save(entity);
+
+        List<OrderItemDto> items = new ArrayList<>();
+
+        for (var item : savedEntity.getItems()) {
+            items.add( new OrderItemDto(
+                    item.getProductId(),
+                    item.getQuantity()));
+        }
+
+        var event = new OrderCreatedEventDto(
+                UUID.randomUUID(),
+                OutboxEventType.ORDER_CREATED,
+                savedEntity.getId(),
+                items,
+                Instant.now(),
+                1
+        );
+
+        String payload;
+
+        try {
+            payload = objectMapper.writeValueAsString(event);
+        } catch (JacksonException e) {
+            throw new IllegalStateException(
+                    "Could not serialize OrderCreatedEvent for orderId=" + savedEntity.getId(), e
+            );
+        }
+
+        var outboxEntity = OrderOutboxEventEntity.builder()
+                .eventId(event.eventId())
+                .orderId(savedEntity.getId())
+                .payload(payload)
+                .eventType(OutboxEventType.ORDER_CREATED)
+                .status(OutboxStatus.NEW)
+                .attemptCount(0)
+                .build();
+
+        orderOutboxEventRepository.save(outboxEntity);
+
+
+        return savedEntity;
     }
 
     @Transactional
@@ -57,12 +119,20 @@ public class OrderTransactionalService {
 
     @Transactional
     public boolean cancelIfCreated(Long id) {
-        return orderRepository.changeStatusIfCurrent(
+        var isChange =  orderRepository.changeStatusIfCurrent(
                 id,
                 OrderStatus.CREATED,
                 OrderStatus.CANCELLED,
                 false
-        ) == 1;
+        );
+
+        if (isChange != 1){
+            return false;
+        }
+
+        saveOrderCancelledEvent(id);
+
+        return true;
     }
 
     @Transactional
@@ -77,22 +147,39 @@ public class OrderTransactionalService {
 
     @Transactional
     public boolean markReleased(Long id) {
-        return orderRepository.changeStatusIfCurrent(
+        var isChange =  orderRepository.changeStatusIfCurrent(
                 id,
                 OrderStatus.CANCELLED,
                 OrderStatus.CANCELLED,
                 false
-        ) == 1;
+        );
+
+        if (isChange != 1){
+            return false;
+        }
+
+        saveOrderCancelledEvent(id);
+
+        return true;
     }
 
     @Transactional
     public boolean markCancelled(Long id) {
-        return orderRepository.changeStatusIfCurrent(
+        var isChange = orderRepository.changeStatusIfCurrent(
                 id,
                 OrderStatus.RESERVING,
                 OrderStatus.CANCELLED,
                 false
-        ) == 1;
+        );
+
+        if (isChange != 1){
+            return false;
+        }
+
+        saveOrderCancelledEvent(id);
+
+        return true;
+
     }
 
     @Transactional
@@ -151,12 +238,20 @@ public class OrderTransactionalService {
 
     @Transactional
     public boolean completeCancellation(Long id) {
-        return orderRepository.changeStatusIfCurrent(
+        var isChange = orderRepository.changeStatusIfCurrent(
                 id,
                 OrderStatus.CANCELLING,
                 OrderStatus.CANCELLED,
                 false
-        ) == 1;
+        );
+
+        if (isChange != 1){
+            return false;
+        }
+
+        saveOrderCancelledEvent(id);
+
+        return true;
     }
 
     @Transactional
@@ -168,12 +263,299 @@ public class OrderTransactionalService {
     }
 
     @Transactional
-    public boolean markReleasePendingFalse(Long id) {
-        return orderRepository.markReleasePendingFalse(
-                id,
+    public WarehouseEventProcessingResult confirmReservedFromWarehouse(StockReservedEventDto event) {
+
+        int inserted = processedEventEntityRepository.registerEvent(
+                event.eventId(),
+                event.type().name(),
+                event.orderId(),
+                Instant.now()
+        );
+
+        if (inserted == 0) {
+            return WarehouseEventProcessingResult.DUPLICATE;
+        }
+
+        int changed = orderRepository.changeStatusIfCurrent(
+                event.orderId(),
+                OrderStatus.CREATED,
+                OrderStatus.RESERVED,
                 false
-        ) == 1;
+        );
+
+        if (changed != 1) {
+            return WarehouseEventProcessingResult.IGNORED;
+        }
+
+        return WarehouseEventProcessingResult.APPLIED;
     }
 
+    @Transactional
+    public WarehouseEventProcessingResult rejectOrderFromWarehouse(StockReservationFailedEventDto event) {
+
+        int inserted = processedEventEntityRepository.registerEvent(
+                event.eventId(),
+                event.type().name(),
+                event.orderId(),
+                Instant.now()
+        );
+
+        if (inserted == 0) {
+            return WarehouseEventProcessingResult.DUPLICATE;
+        }
+
+        int changed = orderRepository.changeStatusIfCurrent(
+                event.orderId(),
+                OrderStatus.CREATED,
+                OrderStatus.REJECTED,
+                false
+        );
+
+        if (changed != 1) {
+            return WarehouseEventProcessingResult.IGNORED;
+        }
+
+        return WarehouseEventProcessingResult.APPLIED;
+    }
+
+
+    @Transactional
+    public void savePaymentRequestedEvent(Long orderId, java.math.BigDecimal amount,
+                                          CurrencyType currencyType, String idempotencyKey) {
+
+        var event = new PaymentRequestedCommandDto(
+                UUID.randomUUID(),
+                OutboxEventType.PAYMENT_REQUESTED,
+                orderId,
+                amount,
+                currencyType,
+                idempotencyKey,
+                Instant.now(),
+                1
+        );
+
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(event);
+        } catch (JacksonException e) {
+            throw new IllegalStateException(
+                    "Could not serialize PaymentRequestedCommand for orderId=" + orderId, e
+            );
+        }
+
+        var outboxEntity = OrderOutboxEventEntity.builder()
+                .eventId(event.eventId())
+                .orderId(orderId)
+                .payload(payload)
+                .eventType(OutboxEventType.PAYMENT_REQUESTED)
+                .status(OutboxStatus.NEW)
+                .attemptCount(0)
+                .build();
+
+        orderOutboxEventRepository.save(outboxEntity);
+    }
+
+    @Transactional
+    public void saveRefundRequestedEvent(Long orderId, Long paymentId) {
+
+        var event = new RefundRequestedCommandDto(
+                UUID.randomUUID(),
+                OutboxEventType.REFUND_REQUESTED,
+                orderId,
+                paymentId,
+                Instant.now(),
+                1
+        );
+
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(event);
+        } catch (JacksonException e) {
+            throw new IllegalStateException(
+                    "Could not serialize RefundRequestedCommand for orderId=" + orderId, e
+            );
+        }
+
+        var outboxEntity = OrderOutboxEventEntity.builder()
+                .eventId(event.eventId())
+                .orderId(orderId)
+                .payload(payload)
+                .eventType(OutboxEventType.REFUND_REQUESTED)
+                .status(OutboxStatus.NEW)
+                .attemptCount(0)
+                .build();
+
+        orderOutboxEventRepository.save(outboxEntity);
+    }
+
+    @Transactional
+    public PaymentEventProcessingResult confirmPaymentSucceededFromPaymentService(PaymentSucceededEventDto event) {
+
+        int inserted = processedEventEntityRepository.registerEvent(
+                event.eventId(),
+                event.type().name(),
+                event.orderId(),
+                Instant.now()
+        );
+
+        if (inserted == 0) {
+            return PaymentEventProcessingResult.DUPLICATE;
+        }
+
+        // Order must be in PAYMENT_PENDING to apply normally
+        int changed = orderRepository.changeStatusToPaidAndClearPaymentPendingAt(
+                event.orderId(),
+                OrderStatus.PAYMENT_PENDING,
+                OrderStatus.PAID,
+                false
+        );
+
+        if (changed == 1) {
+            // Also persist paymentId
+            orderRepository.setPaymentId(event.orderId(), event.paymentId());
+            return PaymentEventProcessingResult.APPLIED;
+        }
+
+        // Order not in PAYMENT_PENDING — late payment scenario
+        var orderOpt = orderRepository.findById(event.orderId());
+        if (orderOpt.isEmpty()) {
+            return PaymentEventProcessingResult.IGNORED;
+        }
+
+        var order = orderOpt.get();
+
+        // If paymentId already set for this same payment — idempotency guard (don't create second refund)
+        if (event.paymentId().equals(order.getPaymentId())) {
+            log.warn("Late PAYMENT_SUCCEEDED but paymentId already set, skipping refund request: orderId={}, paymentId={}",
+                    event.orderId(), event.paymentId());
+            return PaymentEventProcessingResult.IGNORED;
+        }
+
+        // Set paymentId and emit RefundRequested
+        orderRepository.setPaymentId(event.orderId(), event.paymentId());
+        saveRefundRequestedEvent(event.orderId(), event.paymentId());
+
+        return PaymentEventProcessingResult.LATE_PAYMENT_REFUND_REQUESTED;
+    }
+
+    @Transactional
+    public PaymentEventProcessingResult handlePaymentFailedFromPaymentService(PaymentFailedEventDto event) {
+
+        int inserted = processedEventEntityRepository.registerEvent(
+                event.eventId(),
+                event.type().name(),
+                event.orderId(),
+                Instant.now()
+        );
+
+        if (inserted == 0) {
+            return PaymentEventProcessingResult.DUPLICATE;
+        }
+
+        int changed = orderRepository.changeStatusToReservedAndClearPaymentPendingAt(
+                event.orderId(),
+                OrderStatus.PAYMENT_PENDING,
+                OrderStatus.RESERVED,
+                false,
+                LocalDateTime.now()
+        );
+
+        if (changed != 1) {
+            return PaymentEventProcessingResult.IGNORED;
+        }
+
+        return PaymentEventProcessingResult.APPLIED;
+    }
+
+    @Transactional
+    public PaymentEventProcessingResult confirmPaymentRefundedFromPaymentService(PaymentRefundedEventDto event) {
+
+        int inserted = processedEventEntityRepository.registerEvent(
+                event.eventId(),
+                event.type().name(),
+                event.orderId(),
+                Instant.now()
+        );
+
+        if (inserted == 0) {
+            return PaymentEventProcessingResult.DUPLICATE;
+        }
+
+        // Complete cancellation: CANCELLING -> CANCELLED
+        int changed = orderRepository.changeStatusIfCurrent(
+                event.orderId(),
+                OrderStatus.CANCELLING,
+                OrderStatus.CANCELLED,
+                false
+        );
+
+        if (changed != 1) {
+            return PaymentEventProcessingResult.IGNORED;
+        }
+
+        saveOrderCancelledEvent(event.orderId());
+
+        return PaymentEventProcessingResult.APPLIED;
+    }
+
+    @Transactional
+    public PaymentEventProcessingResult handleRefundFailedFromPaymentService(RefundFailedEventDto event) {
+
+        int inserted = processedEventEntityRepository.registerEvent(
+                event.eventId(),
+                event.type().name(),
+                event.orderId(),
+                Instant.now()
+        );
+
+        if (inserted == 0) {
+            return PaymentEventProcessingResult.DUPLICATE;
+        }
+
+        int changed = orderRepository.changeStatusIfCurrent(
+                event.orderId(),
+                OrderStatus.CANCELLING,
+                OrderStatus.REFUND_FAILED,
+                false
+        );
+
+        if (changed != 1) {
+            return PaymentEventProcessingResult.IGNORED;
+        }
+
+        return PaymentEventProcessingResult.APPLIED;
+    }
+
+    private void saveOrderCancelledEvent(Long orderId) {
+
+        var event = new OrderCancelledEventDto(
+                UUID.randomUUID(),
+                OutboxEventType.ORDER_CANCELED,
+                orderId,
+                Instant.now(),
+                1
+        );
+
+        String payload;
+
+        try {
+            payload = objectMapper.writeValueAsString(event);
+        } catch (JacksonException e) {
+            throw new IllegalStateException(
+                    "Could not serialize OrderCancelledEvent for orderId=" + orderId, e
+            );
+        }
+
+        var outboxEntity = OrderOutboxEventEntity.builder()
+                .eventId(event.eventId())
+                .orderId(orderId)
+                .payload(payload)
+                .eventType(OutboxEventType.ORDER_CANCELED)
+                .status(OutboxStatus.NEW)
+                .attemptCount(0)
+                .build();
+
+        orderOutboxEventRepository.save(outboxEntity);
+    }
 
 }

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
+import ru.app.spring.orderservice.domain.exception.customException.OrderedProductDeactivatedOnWarehouse;
 import ru.app.spring.orderservice.domain.exception.customException.WarehouseReservationConflictException;
 import ru.app.spring.orderservice.domain.exception.dto.ExceptionDto;
 
@@ -61,7 +62,10 @@ public class WarehouseExceptionHandler {
                 .body(exceptionDto);
     }
 
-    @ExceptionHandler(HttpClientErrorException.Conflict.class)
+    @ExceptionHandler(exception = {
+        HttpClientErrorException.Conflict.class,
+        OrderedProductDeactivatedOnWarehouse.class
+    })
     public ResponseEntity<ExceptionDto> handleWarehouseConflict(
             HttpClientErrorException.Conflict e,
             HttpServletRequest request

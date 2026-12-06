@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -45,6 +46,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(exception = {
             CanNotCancelOrderException.class,
             CanNotPayOrderException.class,
+            CanNotRefundOrderException.class
     })
     public ResponseEntity<ExceptionDto> handleConflictException(
             Exception e
@@ -84,6 +86,7 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException.class,
             ConstraintViolationException.class,
             JsonParseException.class,
+            HttpMessageNotReadableException.class,
             TypeMismatchException.class,
             MissingRequestHeaderException.class,
             ToManyProductQuantityException.class,

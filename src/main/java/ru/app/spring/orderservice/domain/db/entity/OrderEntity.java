@@ -3,6 +3,7 @@ package ru.app.spring.orderservice.domain.db.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import ru.app.spring.orderservice.domain.enums.CancellationType;
+import ru.app.spring.orderservice.domain.enums.CurrencyType;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
 
 import java.math.BigDecimal;
@@ -29,6 +30,11 @@ public class OrderEntity {
 
     @Column(name = "total_amount")
     private BigDecimal totalAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "currency_type", nullable = false)
+    @Builder.Default
+    private CurrencyType currencyType = CurrencyType.RUB;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "order_status")

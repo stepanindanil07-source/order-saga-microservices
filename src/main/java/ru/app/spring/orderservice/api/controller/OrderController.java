@@ -12,8 +12,6 @@ import ru.app.spring.orderservice.api.dto.OrderRequestDto;
 import ru.app.spring.orderservice.api.dto.OrderResponseDto;
 import ru.app.spring.orderservice.api.dto.OrderSearchFilter;
 import ru.app.spring.orderservice.domain.enums.OrderStatus;
-import ru.app.spring.orderservice.domain.exception.customException.ToManyProductQuantityException;
-import ru.app.spring.orderservice.domain.exception.customException.ToManyProductsForOrderException;
 import ru.app.spring.orderservice.domain.service.OrderService;
 
 import java.util.List;
@@ -32,8 +30,6 @@ public class OrderController {
             @RequestHeader("Idempotency-Key") @Size(min = 1, max = 100) String idempotencyKey,
             @Valid @RequestBody OrderRequestDto orderRequestDto){
         log.info("Create method in controller avoid with request={}", orderRequestDto);
-
-        validCounts(orderRequestDto);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(orderService.create(orderRequestDto, idempotencyKey));
@@ -82,7 +78,7 @@ public class OrderController {
     @PostMapping("/{id}/pay")
     public  ResponseEntity<OrderResponseDto> pay(
             @Positive @PathVariable("id") Long id,
-            @RequestHeader("IdempotencyKey") String idempotencyKey
+            @RequestHeader("Idempotency-Key") String idempotencyKey
     ){
         log.info("Pay method in controller avoid with id={}", id);
 
@@ -90,29 +86,4 @@ public class OrderController {
                 .body(orderService.pay(id, idempotencyKey));
     }
 
-    @PostMapping("/{id}/refund")
-    public  ResponseEntity<OrderResponseDto> refund(
-            @Positive @PathVariable("id") Long id
-    ){
-        log.info("Refund method in controller avoid with id={}", id);
-
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(orderService.refundPay(id));
-    }
-
-
-    public boolean validCounts(OrderRequestDto orderRequestDto){
-        int countsOfProductsIds = orderRequestDto.orderItemsMap().keySet().size();
-        orderRequestDto.orderItemsMap().forEach(( key, value) -> {
-            if(orderRequestDto.orderItemsMap().get(key) > 1000){
-                throw new ToManyProductQuantityException("Can`t ordered more than 1000 quantity of product");
-            }
-        });
-
-        if(countsOfProductsIds > 50){
-            throw new ToManyProductsForOrderException("Can`t ordered more than 50 products");
-        }
-
-        return true;
-    }
 }

@@ -1,6 +1,7 @@
 package ru.app.spring.orderservice.domain.mapper;
 
 import org.springframework.stereotype.Component;
+import ru.app.spring.orderservice.api.dto.OrderItemDto;
 import ru.app.spring.orderservice.api.dto.OrderRequestDto;
 import ru.app.spring.orderservice.api.dto.OrderResponseDto;
 import ru.app.spring.orderservice.domain.db.entity.OrderEntity;
@@ -22,15 +23,15 @@ public class OrderMapper {
 
         List<OrderItemEntity> orderItemEntities = new ArrayList<>();
 
-        for (var entry : orderRequestDto.orderItemsMap().entrySet()) {
+        for (var entry : orderRequestDto.items()) {
 
-            Long productId = entry.getKey();
-            Integer quantity = entry.getValue();
             var item = OrderItemEntity.builder()
-                    .productId(productId)
-                    .quantity(quantity)
+                    .productId(entry.productId())
+                    .quantity(entry.quantity())
                     .build();
+
             item.setOrderEntity(orderEntity);
+
             orderItemEntities.add(item);
         }
 
@@ -40,18 +41,18 @@ public class OrderMapper {
 
     public OrderResponseDto toDto(OrderEntity orderEntity){
 
-        Map<Long,Integer> orderItemsMap = new HashMap<>();
+        List<OrderItemDto> items = new ArrayList<>();
 
         for (var item : orderEntity.getItems()) {
-            orderItemsMap.put(
-                    item.getProductId(),
-                    item.getQuantity());
+            items.add( new OrderItemDto(
+                            item.getProductId(),
+                            item.getQuantity()));
         }
 
         var orderDto = new OrderResponseDto(
                 orderEntity.getId(),
                 orderEntity.getCustomerId(),
-                new HashMap<>(orderItemsMap),
+                items,
                 orderEntity.getTotalAmount(),
                 orderEntity.getStatus(),
                 orderEntity.getCreatedAt()

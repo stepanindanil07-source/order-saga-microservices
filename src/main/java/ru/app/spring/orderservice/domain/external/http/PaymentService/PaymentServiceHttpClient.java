@@ -3,6 +3,7 @@ package ru.app.spring.orderservice.domain.external.http.PaymentService;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.service.annotation.GetExchange;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
@@ -23,10 +24,11 @@ public interface PaymentServiceHttpClient {
             @RequestBody PaymentRequestDto paymentRequest
     );
 
-    @GetExchange("/product{id}")
+    @GetExchange()
     PaymentResponseDto getPaymentByOrderId(
-            @PathVariable("id") Long id
+            @RequestParam("orderId") Long orderId
     );
+
 
     @PostExchange("/{id}/refund")
     PaymentResponseDto refund(

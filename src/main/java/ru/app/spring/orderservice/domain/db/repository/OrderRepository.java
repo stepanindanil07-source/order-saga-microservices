@@ -12,6 +12,7 @@ import ru.app.spring.orderservice.domain.enums.OrderStatus;
 import ru.app.spring.orderservice.domain.external.dto.PaymentServiceDro.PaymentStatus;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
@@ -229,4 +230,5 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
             @Param("flag") boolean flag
     );
 
+    List<OrderEntity> id(Long id);
 }
