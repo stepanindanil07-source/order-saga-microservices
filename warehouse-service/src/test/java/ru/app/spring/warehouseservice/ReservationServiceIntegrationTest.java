@@ -147,6 +147,18 @@ class ReservationServiceIntegrationTest extends AbstractPostgresIntegrationTest 
         assertStock(7, 0, 7);
     }
 
+    @Test
+    void release_twice_returnsStockOnlyOnce() {
+        long orderId = nextOrderId();
+        reservationService.create(orderId, List.of(new OrderItemDto(productId, 3)));
+
+        transactionTemplate.execute(s -> reservationService.release(orderId));
+        var second = transactionTemplate.execute(s -> reservationService.release(orderId));
+
+        assertThat(second.reservationStatus()).isEqualTo(ReservationStatus.RELEASED);
+        assertStock(10, 0, 10);
+    }
+
     private Long createProduct(int quantity) {
         return transactionTemplate.execute(status -> {
             var product = productRepository.save(ProductEntity.builder()

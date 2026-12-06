@@ -13,7 +13,6 @@ import ru.app.spring.warehouseservice.domain.db.repository.ReservationEntityRepo
 import ru.app.spring.warehouseservice.domain.db.repository.StockEntityRepository;
 import ru.app.spring.warehouseservice.domain.enums.ProductStatus;
 import ru.app.spring.warehouseservice.domain.enums.ReservationStatus;
-import ru.app.spring.warehouseservice.domain.exceptionWork.customException.ReservationAlreadyReleasedException;
 import ru.app.spring.warehouseservice.domain.exceptionWork.entity.InsufficientItem;
 import ru.app.spring.warehouseservice.domain.external.kafka.eventProcessing.ReservationCreationOutcome;
 import ru.app.spring.warehouseservice.domain.external.kafka.eventProcessing.ReservationCreationResult;
@@ -138,8 +137,10 @@ public class ReservationService {
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Reservation not found for orderId=" + orderId));
 
+        // повторная отмена (Kafka + HTTP-джоба Order) не ошибка: резерв уже снят, возвращаем как есть
         if (ReservationStatus.RELEASED.equals(reservationEntity.getStatus())) {
-            throw new ReservationAlreadyReleasedException("Reservation is already released");
+            log.info("Reservation already RELEASED, nothing to do for orderId={}", orderId);
+            return reservationMapper.toDto(reservationEntity);
         }
 
         // COMMITTED: товар уже списан после оплаты, на склад его не возвращаем (решение в README)
