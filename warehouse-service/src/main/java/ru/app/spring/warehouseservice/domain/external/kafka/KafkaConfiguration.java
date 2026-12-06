@@ -1,8 +1,15 @@
 package ru.app.spring.warehouseservice.domain.external.kafka;
 
+import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.LongDeserializer;
+import org.apache.kafka.common.serialization.LongSerializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +22,29 @@ import java.util.Map;
 
 @Configuration
 public class KafkaConfiguration {
+
+    public static final String WAREHOUSE_EVENTS_TOPIC = "warehouse-events";
+
+    @Bean
+    DefaultKafkaProducerFactory<Long, String> warehouseEventProducerFactory(KafkaProperties properties) {
+        Map<String, Object> producerProperties = properties.buildProducerProperties();
+        producerProperties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, LongSerializer.class);
+        producerProperties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        return new DefaultKafkaProducerFactory<>(producerProperties);
+    }
+
+    @Bean
+    KafkaTemplate<Long, String> warehouseEventKafkaTemplate(DefaultKafkaProducerFactory<Long, String> warehouseEventProducerFactory) {
+        return new KafkaTemplate<>(warehouseEventProducerFactory);
+    }
+
+    @Bean
+    NewTopic warehouseEventsTopic() {
+        return TopicBuilder.name(WAREHOUSE_EVENTS_TOPIC)
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
 
     @Bean
     DefaultKafkaConsumerFactory<Long, String> orderEventConsumerFactory(KafkaProperties properties) {
