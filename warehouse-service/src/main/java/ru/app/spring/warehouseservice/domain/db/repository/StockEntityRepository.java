@@ -9,7 +9,7 @@ import ru.app.spring.warehouseservice.domain.db.entity.StockEntity;
 
 public interface StockEntityRepository extends JpaRepository<StockEntity, Long> {
 
-    @Modifying()
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
         UPDATE StockEntity s 
         SET s.quantity = s.quantity + :quantity,

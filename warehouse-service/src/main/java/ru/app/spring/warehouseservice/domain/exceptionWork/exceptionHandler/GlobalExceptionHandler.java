@@ -13,7 +13,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import ru.app.spring.warehouseservice.domain.exceptionWork.customException.AddStockForDeactivatedProductException;
+import ru.app.spring.warehouseservice.domain.exceptionWork.customException.CanNotCreateReservationsForNotActiveProduct;
 import ru.app.spring.warehouseservice.domain.exceptionWork.customException.DuplicateSkuException;
+import ru.app.spring.warehouseservice.domain.exceptionWork.customException.ReservationAlreadyReleasedException;
 import ru.app.spring.warehouseservice.domain.exceptionWork.customException.InsufficientStockException;
 import ru.app.spring.warehouseservice.domain.exceptionWork.customException.ValueAlreadySetException;
 import ru.app.spring.warehouseservice.domain.exceptionWork.dto.ErrorResponseDto;
@@ -72,8 +74,30 @@ public class GlobalExceptionHandler {
         log.error("Handle BadRequest: {}", e.getMessage());
 
         var errorDTO = new ErrorResponseDto(
-                HttpStatus.CONTINUE.value(),
+                HttpStatus.CONFLICT.value(),
                 "Value already set",
+                request.getRequestURI(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(errorDTO);
+    }
+
+    @ExceptionHandler(exception = {
+            AddStockForDeactivatedProductException.class,
+            CanNotCreateReservationsForNotActiveProduct.class,
+            ReservationAlreadyReleasedException.class
+    })
+    public ResponseEntity<ErrorResponseDto> handleBusinessConflict(
+            RuntimeException e
+    ) {
+        log.warn("Business rule violated: {}", e.getMessage());
+
+        var errorDTO = new ErrorResponseDto(
+                HttpStatus.CONFLICT.value(),
+                e.getMessage(),
                 request.getRequestURI(),
                 LocalDateTime.now()
         );
@@ -92,7 +116,7 @@ public class GlobalExceptionHandler {
         log.error("Handle DuplicateSkuException: {}", e.getMessage());
 
         var errorDTO = new ErrorResponseDto(
-                HttpStatus.CONTINUE.value(),
+                HttpStatus.CONFLICT.value(),
                 "Duplicate sku",
                 request.getRequestURI(),
                 LocalDateTime.now()

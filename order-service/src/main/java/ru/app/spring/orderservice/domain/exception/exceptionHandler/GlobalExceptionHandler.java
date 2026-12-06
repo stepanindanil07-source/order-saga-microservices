@@ -46,7 +46,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(exception = {
             CanNotCancelOrderException.class,
             CanNotPayOrderException.class,
-            CanNotRefundOrderException.class
+            CanNotRefundOrderException.class,
+            OrderedProductDeactivatedOnWarehouse.class
     })
     public ResponseEntity<ExceptionDto> handleConflictException(
             Exception e
@@ -55,7 +56,7 @@ public class GlobalExceptionHandler {
 
         var exceptionDto = new ExceptionDto(
                 HttpStatus.CONFLICT.value(),
-                "Conflict Exception",
+                e.getMessage(),
                 request.getRequestURI(),
                 LocalDateTime.now()
         );

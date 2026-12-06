@@ -1,5 +1,6 @@
 package ru.app.spring.paymentservice.domain.exceptionWorking.exceptionHandler;
 
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,20 @@ import java.time.LocalDateTime;
 public class GlobalExceptionHandler {
 
     private final HttpServletRequest request;
+
+    @ExceptionHandler(EntityNotFoundException.class)
+    public ResponseEntity<ExceptionDto> handleNotFound(EntityNotFoundException e) {
+        log.warn("Not found: {}", e.getMessage());
+
+        var exceptionDto = new ExceptionDto(
+                HttpStatus.NOT_FOUND.value(),
+                e.getMessage(),
+                request.getRequestURI(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(exceptionDto);
+    }
 
     @ExceptionHandler(exception = {
             SameIdempotencyKeyButAnotherBodyException.class,
